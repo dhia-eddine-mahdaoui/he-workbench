@@ -11,9 +11,9 @@
 
 After moving a higher education report to a new platform, how do you know you can still trust its figures? The workbench imports the original export, reconciles it against separately published numbers, blocks publication when they disagree, and keeps a record of who approved what.
 
-[![Seven figures reconcile, a typing error blocks publication, and Claude reviews a wrong-filter candidate through the Workbench MCP](docs/demo.gif)](docs/demo.mp4)
+[![Seven figures reconcile, a typing error blocks publication, and Claude reviews a wrong-filter candidate through the Workbench MCP](docs/demo.gif)](docs/demo.mp4?raw=true)
 
-**[Watch the video with sound](docs/demo.mp4)** (1080p, 77 seconds)
+**[Download the video with sound](docs/demo.mp4?raw=true)** (1080p, 77 seconds, 25 MB)
 
 ## What it does
 
