@@ -50,6 +50,7 @@ def import_record(job):
         "error": job.error, "candidate_release": job.candidate.release_id if job.candidate else None,
         "source_sha256": job.source.sha256, "contract_revision": job.contract_revision,
         "mapping_revision": job.mapping.revision,
+        "submitted_by": job.submitted_by.get_username() if job.submitted_by else None,
     }
 
 
@@ -83,7 +84,7 @@ def create_import(request, report_id):
             raise ValidationError({"mapping": "Send a JSON object of field and header names."})
     check_mapping(contract, headers, mapping)
     source = save_source(report, upload.name, contents)
-    job = queue_import(source, contract, mapping, "", label)
+    job = queue_import(source, contract, mapping, "", label, actor=request.user)
     return Response(
         import_record(job), status=202,
         headers={"Location": reverse("api-import", args=[job.pk]), "Cache-Control": "private, no-store"},
@@ -93,7 +94,7 @@ def create_import(request, report_id):
 @workflow_endpoint(["GET"])
 def get_import(request, job_id):
     job = get_object_or_404(
-        ImportJob.objects.select_related("source__report", "mapping", "candidate"), pk=job_id,
+        ImportJob.objects.select_related("source__report", "mapping", "candidate", "submitted_by"), pk=job_id,
     )
     workspace_report(request.user, job.source.report.slug, (ANALYST, REVIEWER, PUBLISHER))
     return Response(import_record(job), headers={"Cache-Control": "private, no-store"})

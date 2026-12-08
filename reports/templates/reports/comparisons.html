@@ -15,6 +15,12 @@
       <form method="post" class="card-body form-fields">{% csrf_token %}{{ inventory_form.as_p }}<div><button class="button secondary">Save inventory</button></div></form>
     {% elif inventory %}<dl class="card-body"><dt>Owner</dt><dd>{{ inventory.owner }}</dd><dt>Source</dt><dd>{{ inventory.source }}</dd><dt>Refresh process</dt><dd>{{ inventory.refresh_process }}</dd><dt>Filters</dt><dd>{{ inventory.filters }}</dd></dl>
     {% else %}<p class="card-body muted">No inventory has been recorded for this report.</p>{% endif %}
+    {% if tableau_inventory %}
+      <div class="card-body">
+        <h3>Latest Tableau review</h3>
+        <p><a href="{% url 'tableau-entry' report.slug tableau_inventory.pk %}">{{ tableau_inventory.workbook_name }}</a> · {{ tableau_inventory.reviewed_by.get_username }} · {{ tableau_inventory.reviewed_at|date:"j M Y" }}</p>
+      </div>
+    {% endif %}
   </section>
   <section class="card" aria-labelledby="runs-heading">
     <div class="card-heading"><h2 id="runs-heading">Comparison history</h2></div>

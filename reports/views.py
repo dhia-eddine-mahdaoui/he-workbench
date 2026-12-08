@@ -112,7 +112,7 @@ def manifest(request, report_id, release_id):
 
 
 def release_manifest(release):
-    return {
+    manifest = {
         "release_id": release.release_id,
         "label": release.label,
         "source_url": release.source_url,
@@ -125,6 +125,13 @@ def release_manifest(release):
         "export_sha256": release.export_sha256,
         "synthetic_demo": release.public_demo and not release.source_url,
     }
+    if release.upstream_release_id:
+        upstream = release.upstream_release
+        manifest["upstream_release"] = {
+            "report": upstream.report.slug, "release_id": upstream.release_id,
+            "export_sha256": upstream.export_sha256,
+        }
+    return manifest
 
 
 def download_context(request, report_id):

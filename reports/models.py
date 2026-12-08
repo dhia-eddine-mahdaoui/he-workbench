@@ -36,6 +36,9 @@ class DatasetRelease(models.Model):
     source_file_sha256 = models.CharField(max_length=64)
     source_notes = models.TextField()
     source_references = models.JSONField(default=list)
+    upstream_release = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="downstream_releases",
+    )
     contract_revision = models.CharField(max_length=32)
     mapping_revision = models.CharField(max_length=64)
     approved = models.BooleanField(default=False)
@@ -113,6 +116,9 @@ class SourceFile(models.Model):
     storage_key = models.CharField(max_length=240)
     created_at = models.DateTimeField(auto_now_add=True)
     public_demo_label = models.CharField(max_length=160, blank=True)
+    upstream_release = models.ForeignKey(
+        DatasetRelease, on_delete=models.PROTECT, null=True, blank=True, related_name="downstream_files",
+    )
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["report", "sha256"], name="one_source_per_report_hash")]
@@ -124,6 +130,9 @@ class MappingRevision(models.Model):
     contract_revision = models.CharField(max_length=32)
     revision = models.CharField(max_length=64)
     fields = models.JSONField()
+    accepted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -147,6 +156,9 @@ class ImportJob(models.Model):
     candidate = models.OneToOneField(DatasetRelease, on_delete=models.PROTECT, null=True, related_name="import_job")
     error = models.TextField(blank=True)
     attempts = models.PositiveSmallIntegerField(default=0)
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
@@ -252,3 +264,27 @@ class InstitutionalIdentity(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["issuer", "subject"], name="unique_institutional_identity")]
+
+
+class TableauInventory(models.Model):
+    report = models.ForeignKey(Report, on_delete=models.PROTECT, related_name="tableau_inventories")
+    workbook_name = models.CharField(max_length=160)
+    workbook_sha256 = models.CharField(max_length=64)
+    extracted = models.JSONField()
+    captured_at = models.DateTimeField(auto_now_add=True)
+    captured_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+",
+    )
+    review_notes = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["report", "workbook_sha256"], name="one_tableau_inventory_per_workbook"),
+            models.CheckConstraint(
+                condition=models.Q(reviewed_at__isnull=True, reviewed_by__isnull=True)
+                | models.Q(reviewed_at__isnull=False, reviewed_by__isnull=False),
+                name="tableau_review_requires_reviewer_and_date",
+            ),
+        ]

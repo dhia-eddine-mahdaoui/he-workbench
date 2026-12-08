@@ -66,19 +66,22 @@ def source_contents(source):
 
 
 @transaction.atomic
-def save_source(report, name, contents, public_demo_label=""):
+def save_source(report, name, contents, public_demo_label="", *, upstream_release=None):
     if not contents or len(contents) > MAX_BYTES:
         raise ValidationFailure("Choose a non-empty CSV no larger than 5 MB.")
     Report.objects.select_for_update().get(pk=report.pk)
     digest = sha256(contents).hexdigest()
     existing = report.source_files.filter(sha256=digest).first()
     if existing:
+        if upstream_release and not existing.upstream_release_id:
+            existing.upstream_release = upstream_release
+            existing.save(update_fields=["upstream_release"])
         return existing
     name = name.replace("\\", "/").rsplit("/", 1)[-1][:160]
     storage_key = storages["private"].save(f"{report.pk}/{digest}.csv", ContentFile(contents))
     return SourceFile.objects.create(
         report=report, original_name=name, sha256=digest, storage_key=storage_key,
-        public_demo_label=public_demo_label,
+        public_demo_label=public_demo_label, upstream_release=upstream_release,
     )
 
 
@@ -162,17 +165,18 @@ def check_mapping(contract, headers, mapping):
 
 
 @transaction.atomic
-def queue_import(source, contract, mapping, profile, label):
+def queue_import(source, contract, mapping, profile, label, *, actor=None):
     serialized = json.dumps(mapping, sort_keys=True)
     digest = sha256(serialized.encode()).hexdigest()
     revision, _ = MappingRevision.objects.get_or_create(
         report=source.report, contract_revision=contract.revision, revision=digest,
-        defaults={"fields": mapping, "label": profile},
+        defaults={"fields": mapping, "label": profile, "accepted_by": actor},
     )
     if profile and not revision.label:
         MappingRevision.objects.filter(pk=revision.pk, label="").update(label=profile)
     job, _ = ImportJob.objects.get_or_create(
-        source=source, mapping=revision, contract_revision=contract.revision, defaults={"label": label},
+        source=source, mapping=revision, contract_revision=contract.revision,
+        defaults={"label": label, "submitted_by": actor},
     )
     return job
 
@@ -261,13 +265,20 @@ def finish_job(job, observations=None, error=""):
         active.error = error
         active.state = ImportJob.State.FAILED
     else:
-        source = job.source
+        source = active.source
+        upstream = source.upstream_release
         release_id = f"candidate-{job.pk}"
         data = export_csv(observations, release_id)
         candidate = DatasetRelease.objects.create(
             report=source.report, release_id=release_id, label=job.label,
             source_file_name=source.original_name, source_file_sha256=source.sha256,
-            source_notes=source.public_demo_label or "Uploaded analyst source.",
+            source_url=upstream.source_url if upstream else "",
+            source_notes=(
+                f"Normalized snapshot from {upstream.report.slug}/{upstream.release_id}."
+                if upstream else source.public_demo_label or "Uploaded analyst source."
+            ),
+            source_references=upstream.source_references if upstream else [],
+            upstream_release=upstream,
             contract_revision=job.contract_revision, mapping_revision=job.mapping.revision,
             export_csv=data, export_sha256=sha256(data).hexdigest(), public_demo=bool(source.public_demo_label),
         )

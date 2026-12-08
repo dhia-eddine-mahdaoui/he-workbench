@@ -4,6 +4,22 @@
 {% block content %}
 <div class="page-heading"><p class="eyebrow">{{ report.title }}</p><h1>Releases</h1><p class="lede">Review candidates, retrieve approved snapshots, and trace publication decisions.</p></div>
 <div class="stack">
+  {% if report.data_source_report_id and can_queue %}
+  <section class="card" aria-labelledby="source-versions-title">
+    <div class="card-heading"><div><h2 id="source-versions-title">Shared source releases</h2><p>Queue a source snapshot for this report’s own validation and review.</p></div></div>
+    {% if shared_releases %}
+    <form class="card-body form-fields" method="post" action="{% url 'queue-shared-release' report.slug %}">
+      {% csrf_token %}
+      <label for="upstream-release">Approved source release</label>
+      <select name="release_id" id="upstream-release" required>
+        <option value="">Choose a release</option>
+        {% for source in shared_releases %}<option value="{{ source.release_id }}">{{ source.label }} · {{ source.release_id }}</option>{% endfor %}
+      </select>
+      <div><button class="button">Queue source snapshot</button></div>
+    </form>
+    {% else %}<p class="card-body muted">There are no new approved snapshots available from the source.</p>{% endif %}
+  </section>
+  {% endif %}
   <section class="card" aria-labelledby="approved-title">
     <div class="card-heading"><div><h2 id="approved-title">Approved releases</h2><p>Current workspace release {{ report.current_release.label|default:"None" }}{% if report.public_current_release and report.public_current_release_id != report.current_release_id %} · Public demo {{ report.public_current_release.label }}{% endif %}</p></div></div>
     {% if approved %}
@@ -11,7 +27,7 @@
       <table><thead><tr><th scope="col">Release</th><th scope="col">Visibility</th><th scope="col">Downloads</th>{% if can_publish %}<th scope="col">Release actions</th>{% endif %}</tr></thead><tbody>
       {% for release in approved %}
         <tr>
-          <th scope="row">{{ release.label }}{% if report.current_release_id == release.pk %} · Current{% endif %}</th>
+          <th scope="row">{{ release.label }}{% if report.current_release_id == release.pk %} · Current{% endif %}{% if release.upstream_release %}<div class="muted">Source release {{ release.upstream_release.release_id }}</div>{% endif %}</th>
           <td>{% if release.withdrawn %}Withdrawn{% elif release.public_demo %}Public demo{% else %}Workspace only{% endif %}</td>
           <td>{% if not release.withdrawn %}<a href="{% url 'member-pinned-csv' report.slug release.release_id %}">CSV</a> · <a href="{% url 'member-package' report.slug release.release_id %}">Migration package</a>{% else %}Unavailable{% endif %}</td>
           {% if can_publish %}<td>

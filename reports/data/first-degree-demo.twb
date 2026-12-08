@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<workbook>
+  <datasources>
+    <datasource name="demo-enrolments" caption="Demo enrolment extract">
+      <connection class="textscan"/>
+      <column name="[academic_year]" caption="Academic year" datatype="string"/>
+      <column name="[study_level]" caption="Level of study" datatype="string"/>
+      <column name="[value]" caption="Enrolments" datatype="integer"/>
+      <column name="[Calculation_demo]" caption="First-degree enrolments" datatype="integer">
+        <calculation class="tableau" formula='IF [study_level] = "First degree" THEN [value] END'/>
+      </column>
+    </datasource>
+  </datasources>
+  <worksheets><worksheet name="UK first-degree enrolments"/></worksheets>
+</workbook>

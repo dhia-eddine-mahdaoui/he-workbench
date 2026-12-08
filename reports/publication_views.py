@@ -5,10 +5,12 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST, require_safe
 
-from .access import PUBLISHER, workspace_report
+from .access import ANALYST, PUBLISHER, workspace_report
 from .comparison_views import has_role
+from .imports import ValidationFailure
 from .models import ComparisonRun
 from .publication import PublicationConflict, publish, rollback, withdraw
+from .shared_releases import queue_shared_snapshot, visible_shared_releases
 
 
 class PublicationForm(forms.Form):
@@ -27,10 +29,16 @@ class RollbackForm(forms.Form):
 @require_safe
 def releases(request, report_id):
     report = workspace_report(request.user, report_id)
+    can_queue = has_role(request.user, report, (ANALYST, PUBLISHER))
+    shared = visible_shared_releases(report).exclude(
+        downstream_releases__in=report.releases.filter(approved=True, withdrawn=False),
+    )
     return render(request, "reports/releases.html", {
         "report": report, "section": "releases",
         "can_publish": has_role(request.user, report, (PUBLISHER,)),
-        "approved": report.releases.filter(approved=True).order_by("-pk"),
+        "approved": report.releases.filter(approved=True).select_related("upstream_release__report").order_by("-pk"),
+        "shared_releases": shared.order_by("-pk")[:20] if can_queue else [],
+        "can_queue": can_queue,
         "events": report.publication_events.select_related("release", "prior", "actor").order_by("-version")[:30],
         "queue": report.comparisons.filter(
             kind=ComparisonRun.Kind.RELEASE, baseline_id=report.current_release_id,
@@ -96,3 +104,20 @@ def withdraw_release(request, report_id, release_id):
         return render(request, "reports/conflict.html", {"report": report, "error": str(exc)}, status=409)
     messages.success(request, f"{event.release.label} withdrawn.")
     return redirect("releases", report.slug)
+
+
+@login_required
+@never_cache
+@require_POST
+def queue_shared_release(request, report_id):
+    report = workspace_report(request.user, report_id, (ANALYST, PUBLISHER))
+    release_id = request.POST.get("release_id", "")
+    if not 0 < len(release_id) <= 50:
+        messages.error(request, "Choose an approved source release.")
+        return redirect("releases", report.slug)
+    try:
+        job = queue_shared_snapshot(report, release_id, actor=request.user)
+    except ValidationFailure as exc:
+        messages.error(request, str(exc))
+        return redirect("releases", report.slug)
+    return redirect("import-job", report.slug, job.pk)

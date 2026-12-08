@@ -10,8 +10,10 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from .access import ANALYST, PUBLISHER, REVIEWER, workspace_report
-from .comparisons import compare_releases, reconcile
-from .models import ComparisonRun, DatasetRelease, Finding, ReportInventory, ReviewDecision
+from .baselines import MAX_BASELINE_BYTES, baseline_csv, baseline_template
+from .comparisons import compare_releases, dependent_report_impacts, reconcile
+from .imports import ValidationFailure
+from .models import ComparisonRun, Finding, ReportInventory, ReviewDecision
 
 EDITORS = (ANALYST, REVIEWER, PUBLISHER)
 DECIDERS = (REVIEWER, PUBLISHER)
@@ -50,6 +52,9 @@ def comparisons(request, report_id):
     return render(request, "reports/comparisons.html", {
         "report": report, "inventory": inventory, "inventory_form": form, "editable": editable,
         "comparisons": report.comparisons.select_related("baseline", "subject").order_by("-pk")[:30],
+        "tableau_inventory": report.tableau_inventories.filter(
+            reviewed_at__isnull=False,
+        ).select_related("reviewed_by").order_by("-reviewed_at").first() if editable else None,
         "section": "comparisons",
     })
 
@@ -86,20 +91,45 @@ class BaselineForm(forms.Form):
         } for metric in self.metrics]
 
 
+class BaselineUploadForm(forms.Form):
+    baseline = forms.FileField(
+        label="Original report CSV", widget=forms.ClearableFileInput(attrs={"accept": ".csv,text/csv"}),
+        help_text="Use the template’s four columns. Comparisons use exact equality.",
+    )
+
+
 @login_required
 @never_cache
 @require_http_methods(["GET", "POST"])
 def reconcile_report(request, report_id, release_id):
     report = workspace_report(request.user, report_id, EDITORS)
-    release = get_object_or_404(report.releases, release_id=release_id, approved=True)
-    levels = list(release.observations.order_by().values_list("study_level", flat=True).distinct())
+    release = get_object_or_404(report.releases, release_id=release_id, approved=True, withdrawn=False)
     metrics = list(report.metrics.all())
-    form = BaselineForm(metrics, levels, request.POST or None)
-    if request.method == "POST" and form.is_valid() and metrics:
-        comparison = reconcile(report, release, request.user, form.expected())
+    if request.method == "GET" and request.GET.get("template") == "csv":
+        return HttpResponse(baseline_template(release.release_id, metrics), content_type="text/csv; charset=utf-8", headers={
+            "Content-Disposition": f'attachment; filename="{report.slug}-baseline.csv"',
+        })
+    levels = list(release.observations.order_by().values_list("study_level", flat=True).distinct())
+    uploading = request.method == "POST" and request.POST.get("mode") == "csv"
+    form = BaselineForm(metrics, levels, request.POST if request.method == "POST" and not uploading else None)
+    upload_form = BaselineUploadForm(request.POST if uploading else None, request.FILES if uploading else None)
+    expected = None
+    if uploading and upload_form.is_valid() and metrics:
+        baseline = upload_form.cleaned_data["baseline"]
+        try:
+            expected = baseline_csv(
+                baseline.read(MAX_BASELINE_BYTES + 1), baseline.name, release.release_id, metrics,
+            )
+        except ValidationFailure as exc:
+            upload_form.add_error("baseline", str(exc))
+    elif request.method == "POST" and not uploading and form.is_valid() and metrics:
+        expected = form.expected()
+    if expected:
+        comparison = reconcile(report, release, request.user, expected)
         return redirect("comparison", report.slug, comparison.pk)
     return render(request, "reports/reconcile.html", {
-        "report": report, "release": release, "form": form, "section": "comparisons",
+        "report": report, "release": release, "form": form, "upload_form": upload_form,
+        "section": "comparisons",
     })
 
 
@@ -136,7 +166,8 @@ def comparison_detail(request, report_id, comparison_id):
         "outcomes": ComparisonRun.Outcome.choices,
         "can_review": has_role(request.user, report, DECIDERS),
         "can_publish": has_role(request.user, report, (PUBLISHER,)),
-        "dependent_reports": report.dependent_reports.filter(organisation=report.organisation).order_by("title"),
+        "dependent_impacts": dependent_report_impacts(report, comparison.subject)
+        if comparison.kind == ComparisonRun.Kind.RELEASE else [],
         "blocking": comparison.findings.filter(outcome=ComparisonRun.Outcome.BLOCKED).exists(),
         "unreviewed": comparison.findings.filter(outcome=ComparisonRun.Outcome.REVIEW, decision__isnull=True).exists(),
     })

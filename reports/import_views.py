@@ -127,7 +127,10 @@ def map_source(request, report_id, source_id):
     )
     if request.method == "POST" and not action and form.is_valid():
         mapping = {name: form.cleaned_data[name] for name in contract.fields if form.cleaned_data.get(name)}
-        job = queue_import(source, contract, mapping, form.cleaned_data["profile_name"], form.cleaned_data["release_label"])
+        job = queue_import(
+            source, contract, mapping, form.cleaned_data["profile_name"], form.cleaned_data["release_label"],
+            actor=request.user,
+        )
         return redirect("import-job", report.slug, job.pk)
     return render(request, "reports/map_source.html", {
         "report": report, "source": source, "headers": headers, "encoding": encoding.upper(),
@@ -142,7 +145,7 @@ def map_source(request, report_id, source_id):
 def import_job(request, report_id, job_id):
     report = workspace_report(request.user, report_id, VIEWERS)
     job = get_object_or_404(
-        ImportJob.objects.select_related("source", "candidate", "mapping"), pk=job_id, source__report=report,
+        ImportJob.objects.select_related("source", "candidate", "mapping__accepted_by", "submitted_by"), pk=job_id, source__report=report,
     )
     can_edit = request.user.is_superuser or report.organisation.memberships.filter(
         user=request.user, role__in=EDITORS,

@@ -11,6 +11,11 @@
 <section class="card" aria-labelledby="status-heading">
   <div class="card-heading"><div><h2 id="status-heading">{{ job.get_state_display }}</h2><p>Validation attempt {{ job.attempts }}</p></div></div>
   <div class="card-body">
+    <dl class="release-facts">
+      <div><dt>Submitted by</dt><dd>{{ job.submitted_by.get_username|default:"No user recorded" }}</dd></div>
+      <div><dt>Mapping revision</dt><dd class="release-id">{{ job.mapping.revision|slice:":12" }}</dd></div>
+      {% if job.mapping.accepted_by %}<div><dt>Mapping accepted by</dt><dd>{{ job.mapping.accepted_by.get_username }}</dd></div>{% endif %}
+    </dl>
     {% if job.error %}<p class="error-text" role="alert">{{ job.error }}</p>{% endif %}
     {% if job.candidate %}<p>Candidate release <strong>{{ job.candidate.release_id }}</strong> contains {{ job.candidate.observations.count }} observations.</p>{% endif %}
     <div class="actions compact-actions">

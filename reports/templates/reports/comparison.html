@@ -36,6 +36,7 @@
               <p>{{ finding.reason }}</p>
               {% if finding.source.rebuilt_level %}<p>Rebuilt filter {{ finding.source.rebuilt_level }} · tolerance {{ finding.source.tolerance }}</p>{% endif %}
               {% if finding.source.baseline %}<p>Baseline source {% if finding.source.baseline.release_id %}{{ finding.source.baseline.release_id }} ({{ finding.source.baseline.status }}){% else %}{{ finding.source.baseline }}{% endif %}</p>{% endif %}
+              {% if finding.source.baseline_file %}<p>Baseline CSV: {{ finding.source.baseline_file.filename }} · SHA-256 <span class="release-id">{{ finding.source.baseline_file.sha256 }}</span></p>{% endif %}
               {% if finding.source.subject %}<p>Subject source {% if finding.source.subject.release_id %}{{ finding.source.subject.release_id }} ({{ finding.source.subject.status }}){% else %}{{ finding.source.subject }}{% endif %}</p>{% endif %}
               {% if finding.decision %}<p>Review reason: {{ finding.decision.reason }}</p>{% endif %}
               {% if can_review and comparison.kind == "release" and finding.outcome == "review" and not finding.decision and not comparison.subject.approved %}
@@ -60,13 +61,36 @@
     </nav>
   {% endif %}
 </section>
+{% if dependent_impacts %}
+<section class="card compact-actions" aria-labelledby="impact-title">
+  <div class="card-heading"><div><h2 id="impact-title">Dependent report impact</h2><p>Compared with each report’s current approved release.</p></div></div>
+  {% for impact in dependent_impacts %}
+    <div class="card-body">
+      <h3 id="impact-{{ impact.report.pk }}"><a href="{% url 'releases' impact.report.slug %}">{{ impact.report.title }}</a></h3>
+      {% if impact.figures %}
+      <div class="table-scroll" role="region" tabindex="0" aria-labelledby="impact-{{ impact.report.pk }}">
+        <table>
+          <thead><tr><th scope="col">Figure</th><th scope="col">Current</th><th scope="col">Source candidate</th><th scope="col">Difference</th><th scope="col">Impact</th></tr></thead>
+          <tbody>{% for row in impact.figures %}
+            <tr>
+              <th scope="row">{{ row.metric.study_level }} · {{ row.metric.academic_year }}</th>
+              <td>{% if row.before == None %}{{ row.before_status }}{% else %}{{ row.before|intcomma }}{% endif %}</td>
+              <td>{% if row.after == None %}{{ row.after_status }}{% else %}{{ row.after|intcomma }}{% endif %}</td>
+              <td>{{ row.difference|intcomma|default_if_none:"—" }}</td>
+              <td>{{ row.outcome }}</td>
+            </tr>
+          {% endfor %}</tbody>
+        </table>
+      </div>
+      {% else %}<p class="muted">This report has no configured figures.</p>{% endif %}
+    </div>
+  {% endfor %}
+</section>
+{% endif %}
 {% if can_publish and comparison.kind == "release" and not blocking and not unreviewed and not comparison.subject.approved %}
 <section class="card compact-actions" aria-labelledby="publish-title">
   <div class="card-heading"><div><h2 id="publish-title">Publish this release</h2>
    <p>{% if comparison.subject.public_demo %}Publication updates the public workbook feed.{% else %}Publication updates the workspace release. The public workbook keeps its approved demo snapshot.{% endif %}</p></div></div>
-  {% if dependent_reports %}
-    <div class="card-body"><h3>Reports using this source</h3><ul>{% for dependent in dependent_reports %}<li><a href="{% url 'comparisons' dependent.slug %}">{{ dependent.title }}</a></li>{% endfor %}</ul><p class="muted">Each report has its own release approval.</p></div>
-  {% endif %}
   <form class="card-body form-fields" method="post" action="{% url 'publish' report.slug comparison.pk %}">
     {% csrf_token %}
     <label for="publication-notes">Release notes</label>

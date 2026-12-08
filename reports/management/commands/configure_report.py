@@ -32,7 +32,7 @@ class Command(BaseCommand):
             title = data["title"]
         except (KeyError, TypeError, OSError, Organisation.DoesNotExist, DatasetRelease.DoesNotExist, yaml.YAMLError) as exc:
             raise CommandError("Configure an existing organisation and an approved source release.") from exc
-        if source.report.organisation_id != organisation.pk and not source.public_demo:
+        if source.report.organisation_id != organisation.pk and not (source.public_demo and source.report.public_demo):
             raise CommandError("This organisation cannot reuse a private release from another workspace.")
         if Report.objects.filter(slug=slug).exists():
             raise CommandError("This report slug already exists. Report definitions are created once.")
@@ -50,7 +50,7 @@ class Command(BaseCommand):
         release_id = source.release_id
         contents = export_csv(rows, release_id)
         release = DatasetRelease.objects.create(
-            report=report, release_id=release_id, label=source.label, approved=True,
+            report=report, release_id=release_id, label=source.label, approved=True, upstream_release=source,
             source_url=source.source_url, source_file_name=source.source_file_name,
             source_file_sha256=source.source_file_sha256, source_notes=source.source_notes,
             source_references=source.source_references, contract_revision=source.contract_revision,

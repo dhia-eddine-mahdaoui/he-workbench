@@ -56,6 +56,10 @@ def publish(report, comparison_id, actor, note_text):
     release = report.releases.select_for_update().filter(pk=comparison.subject_id).exclude(import_job__isnull=True).first()
     if release is None or release.approved or release.withdrawn:
         raise PublicationConflict("This candidate is no longer eligible for publication.")
+    if release.upstream_release_id and not DatasetRelease.objects.select_for_update().filter(
+        pk=release.upstream_release_id, approved=True, withdrawn=False,
+    ).exists():
+        raise PublicationConflict("The upstream release was withdrawn. Select an eligible source snapshot.")
     if comparison.findings.filter(outcome=ComparisonRun.Outcome.BLOCKED).exists():
         raise PublicationConflict("Resolve the blocked findings before publication.")
     if comparison.findings.filter(outcome=ComparisonRun.Outcome.REVIEW, decision__isnull=True).exists():

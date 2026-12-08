@@ -1,0 +1,37 @@
+{% extends "reports/base.html" %}
+{% block title %}{{ entry.workbook_name }} | Tableau inventory{% endblock %}
+{% block breadcrumb %}Tableau inventory{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <a class="text-link" href="{% url 'tableau-inventory' report.slug %}">Workbook inventories</a>
+  <h1>{{ entry.workbook_name }}</h1>
+  <p class="lede">Extracted by {{ entry.captured_by.get_username }} on {{ entry.captured_at|date:"j M Y" }}.</p>
+</div>
+<div class="stack">
+  <section class="card" aria-labelledby="sheet-heading">
+    <div class="card-heading"><h2 id="sheet-heading">Worksheets and sources</h2></div>
+    <div class="card-body">
+      <p>Worksheets: {{ result.worksheets|join:", "|default:"None found" }}</p>
+      <ul>{% for item in result.datasources %}<li>{{ item.name }} · {{ item.connections|join:", "|default:"Unknown connection type" }}</li>{% empty %}<li>No source definitions found.</li>{% endfor %}</ul>
+    </div>
+  </section>
+  <section class="card" aria-labelledby="field-heading">
+    <div class="card-heading"><h2 id="field-heading">Fields to review</h2></div>
+    <div class="table-scroll" role="region" tabindex="0" aria-labelledby="field-heading"><table>
+      <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Review</th></tr></thead>
+      <tbody>{% for item in result.fields %}<tr><th scope="row">{{ item.name }}</th><td>{{ item.type }}</td><td>{% if item.calculated %}Calculated field requires manual review{% else %}Confirm source mapping{% endif %}</td></tr>{% empty %}<tr><td colspan="3">No field definitions found.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  <section class="card" aria-labelledby="review-title">
+    {% if entry.reviewed_at %}
+      <div class="card-heading"><div><h2 id="review-title">Reviewed inventory</h2><p>{{ entry.reviewed_by.get_username }} · {{ entry.reviewed_at|date:"j M Y, H:i" }}</p></div></div>
+      <div class="card-body">{{ entry.review_notes|linebreaksbr }}</div>
+    {% else %}
+      <div class="card-heading"><h2 id="review-title">Review inventory</h2></div>
+      <form class="card-body form-fields" method="post" action="{% url 'review-tableau-entry' report.slug entry.pk %}">
+        {% csrf_token %}{{ review_form.as_p }}<div><button class="button">Record review</button></div>
+      </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

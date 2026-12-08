@@ -45,6 +45,7 @@ def reconcile(report, release, user, expected):
                 "baseline": {"release_id": release.release_id, "value": item["value"], "status": "original workflow"},
                 "subject": snapshot(row, release),
                 "rebuilt_level": lookup_key[1], "tolerance": item["tolerance"], "unit": "enrolments",
+                **({"baseline_file": item["baseline_file"]} if "baseline_file" in item else {}),
             },
             reason=reason,
         ))
@@ -119,3 +120,56 @@ def record(report, kind, baseline, subject, user, findings, expected):
         finding.comparison = comparison
     Finding.objects.bulk_create(findings, batch_size=1000)
     return comparison
+
+
+def dependent_report_impacts(source_report, candidate):
+    dependents = list(
+        source_report.dependent_reports.filter(organisation_id=source_report.organisation_id)
+        .select_related("current_release").prefetch_related("metrics").order_by("title")
+    )
+    if not dependents:
+        return []
+    candidate_rows = observation_rows(candidate)
+    candidate_contract = load_contract(candidate.contract_revision)
+    baselines = {
+        (row.release_id, row.academic_year, row.study_level): {"value": row.value, "status": row.observation_status}
+        for row in Observation.objects.filter(
+            release_id__in={report.current_release_id for report in dependents if report.current_release_id},
+            academic_year__in={metric.academic_year for report in dependents for metric in report.metrics.all()},
+            study_level__in={metric.study_level for report in dependents for metric in report.metrics.all()},
+        )
+    }
+    impacts = []
+    for report in dependents:
+        baseline = report.current_release
+        comparable = baseline is not None and definition_matches(load_contract(baseline.contract_revision), candidate_contract)
+        figures = []
+        for metric in report.metrics.all():
+            key = metric.academic_year, metric.study_level
+            previous = baselines.get((report.current_release_id, *key))
+            current = candidate_rows.get(key)
+            if not comparable:
+                outcome = "Definition or baseline unavailable for comparison"
+            elif not current:
+                outcome = "Missing from source candidate"
+            elif previous == current:
+                outcome = "Unchanged"
+            else:
+                outcome = "Review required"
+            before = previous["value"] if previous else None
+            after = current["value"] if current else None
+            figures.append({
+                "metric": metric, "before": before, "after": after, "before_status": status_label(previous),
+                "after_status": status_label(current), "outcome": outcome,
+                "difference": after - before if comparable and before is not None and after is not None else None,
+            })
+        impacts.append({"report": report, "figures": figures})
+    return impacts
+
+
+def status_label(row):
+    return Observation.Status(row["status"]).label if row else "Missing"
+
+
+def definition_matches(first, second):
+    return (first.unit, first.population, first.key) == (second.unit, second.population, second.key)
