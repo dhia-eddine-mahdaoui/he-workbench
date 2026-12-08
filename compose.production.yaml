@@ -2,6 +2,8 @@ x-workbench: &workbench
   image: he-workbench:local
   build: .
   env_file: .env.production
+  environment:
+    WORKBENCH_DEBUG: "0"
   restart: unless-stopped
 services:
   web:
