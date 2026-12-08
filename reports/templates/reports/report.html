@@ -2,115 +2,152 @@
 {% load humanize l10n %}
 {% block title %}{{ report.title }} | HE Data Migration Workbench{% endblock %}
 {% block navigation %}
-  <a href="#figures"><span class="nav-icon nav-table" aria-hidden="true"></span>Verification</a>
-  <a href="#downloads"><span class="nav-icon nav-file" aria-hidden="true"></span>Downloads</a>
+  <a href="#current-release"><span class="nav-icon nav-table" aria-hidden="true"></span>Release details</a>
+  <a href="#excel-refresh"><span class="nav-icon nav-file" aria-hidden="true"></span>Excel refresh</a>
 {% endblock %}
-{% block toolbar %}{% if release.source_url %}<a class="toolbar-link" href="{{ release.source_url }}">View HESA source <span aria-hidden="true">↗</span></a>{% endif %}{% endblock %}
+{% block workspace_toolbar %}{% endblock %}
+{% block sidebar_footer %}
+  {% if request.user.is_authenticated %}
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>
+  {% else %}
+    <a href="{% url 'login' %}?next=/workspace/">Sign in</a>
+  {% endif %}
+{% endblock %}
 {% block content %}
-  <section class="hero" aria-labelledby="report-title">
-    <div class="hero-copy">
-      <p class="eyebrow">{% if release.source_url %}Student statistics <span aria-hidden="true">·</span> HESA Figure 3{% else %}Synthetic demo release{% endif %}</p>
-      <h1 id="report-title">{{ report.title }}</h1>
-      <p class="lede">{% if release.source_url %}Refresh the workbook and check its UK enrolment figures against the approved HESA release.{% else %}Refresh the workbook and compare its figures with this approved synthetic snapshot.{% endif %}</p>
-      <div class="actions">
-        <a class="button" href="{% url 'workbook' report.slug %}">Download Excel workbook</a>
-        <a class="button secondary" href="{% url 'current-csv' report.slug %}">Download CSV</a>
-      </div>
-    </div>
-    <dl class="release-panel">
-      <div>
-        <dt class="release-status"><span class="demo-dot"></span> Approved release</dt>
-        <dd class="release-label">{{ release.label }}</dd>
-      </div>
-      <div class="release-meta">
-        <dt>Release ID</dt><dd class="release-id">{{ release.release_id }}</dd>
-      </div>
-      <div class="release-meta">
-        <dt>Export</dt><dd>{% if release.source_url %}Published extract{% else %}Synthetic demo{% endif %} · {{ row_count }} rows</dd>
-      </div>
-    </dl>
-  </section>
+<div class="report-dashboard">
+  <header class="dashboard-heading">
+    <h1>Dashboard</h1>
+    <nav class="dashboard-tabs" aria-label="Dashboard sections">
+      <a class="overview-tab" href="#overview">Enrolments</a>
+      <a class="verification-tab" href="#figures">Verification</a>
+      <a class="downloads-tab" href="#downloads">Downloads</a>
+    </nav>
+  </header>
 
-  <div class="detail-grid" id="figures">
-    <section class="card trend" aria-labelledby="trend-title">
-      <div class="card-heading">
-        <div><h2 id="trend-title">UK enrolment trend</h2><p>Published totals by academic year</p></div>
-        {% if year_change != None %}<p class="trend-change">{{ year_change|stringformat:"+.1f" }}% vs previous year</p>{% endif %}
-      </div>
+  <div class="dashboard-panels">
+    <div class="card dashboard-panel dataset-panel" id="overview">
+      <section aria-labelledby="report-title">
+        <h2 id="report-title">{{ report.title }}</h2>
+        {% if headline_total and headline_total.value != None %}
+          <div class="headline-metric">
+            <h3>Published total</h3>
+            <p><strong>{{ headline_total.value|intcomma }}</strong><span>{{ headline_total.year }}</span></p>
+            <div class="count-track" aria-hidden="true"><span style="--count: {{ headline_total.bar_percent|unlocalize }}%"></span></div>
+            <p class="track-scale"><span>0</span><span>{{ chart_limit }}</span></p>
+          </div>
+        {% endif %}
+        {% if metrics %}
+          <div class="share-section">
+            <h3>Share of enrolments by academic year</h3>
+            <ul class="share-list" role="list">
+            {% for metric in metrics %}
+              <li class="metric-share">
+                <p class="share-label">{{ metric.level }} <span>{{ metric.year }}</span></p>
+                {% if metric.share != None %}
+                <div class="share-ring ring-{{ forloop.counter }}" style="--share: {{ metric.share|unlocalize }}%">
+                  <div class="ring-value"><strong>{{ metric.share|floatformat:1 }}%</strong><span>{{ metric.value|intcomma }}</span></div>
+                </div>
+                {% else %}
+                <div class="share-ring unavailable">
+                  <div class="ring-value"><span>{% if metric.status == "Reported" %}Share unavailable{% else %}{{ metric.status }}{% endif %}</span></div>
+                </div>
+                {% endif %}
+              </li>
+            {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+      </section>
+
+      <section class="dashboard-section" id="figures" aria-labelledby="checks-title">
+        <header class="section-heading">
+          <h3 id="checks-title">Figures to verify</h3>
+          <p>Compare with the Report sheet after refreshing in Excel.</p>
+        </header>
+        <table class="figures-table">
+          <thead><tr><th scope="col">Level of study</th><th scope="col">Year</th><th scope="col">Enrolments</th></tr></thead>
+          <tbody>
+          {% for metric in metrics %}
+            <tr><th scope="row">{{ metric.level }}</th><td>{{ metric.year }}</td><td>{% if metric.status == "Reported" %}{{ metric.value|intcomma }}{% else %}{{ metric.status }}{% endif %}</td></tr>
+          {% endfor %}
+          </tbody>
+          {% if totals %}
+          <tfoot>
+            {% for metric in totals %}
+            <tr><th scope="row">Published total</th><td>{{ metric.year }}</td><td>{% if metric.status == "Reported" %}{{ metric.value|intcomma }}{% else %}{{ metric.status }}{% endif %}</td></tr>
+            {% endfor %}
+          </tfoot>
+          {% endif %}
+        </table>
+      </section>
+
       {% if trend %}
+      <section class="dashboard-section" aria-labelledby="trend-title">
+        <header class="section-heading trend-heading">
+          <h3 id="trend-title">UK enrolment trend</h3>
+          {% if year_change != None %}<p>{{ year_change|stringformat:"+.1f" }}% vs previous year</p>{% endif %}
+        </header>
         <figure>
           <div class="chart" aria-hidden="true">
             <div class="chart-scale">{% for tick in chart_ticks %}<span>{{ tick }}</span>{% endfor %}</div>
-            <div class="chart-plot">
-              {% for point in trend %}
-              <div class="chart-col{% if forloop.last %} latest{% endif %}">
-                <div class="chart-bar" style="--height: {{ point.percent|unlocalize }}%">
-                  <span>{{ point.value|intcomma }}</span>
-                </div>
-                <span class="chart-year">{{ point.year }}</span>
+            <div class="chart-area">
+              <div class="chart-plot{% if trend|length == 1 %} single-point{% endif %}" style="--area: {{ trend_area }}; --line-shape: {{ trend_line }}">
+                {% for point in trend %}
+                  <span class="chart-dot{% if forloop.last %} latest{% endif %}" style="--x: {{ point.x|unlocalize }}%; --y: {{ point.y|unlocalize }}%" title="{{ point.year }} · {{ point.value|intcomma }}"></span>
+                {% endfor %}
               </div>
-              {% endfor %}
+              <div class="chart-years" style="--points: {{ trend|length }}">{% for point in trend %}<span>{{ point.year }}</span>{% endfor %}</div>
             </div>
           </div>
           <details class="chart-details">
             <summary>View trend data</summary>
-            <ul>
-              {% for point in trend %}<li><span>{{ point.year }}</span> <strong>{{ point.value|intcomma }}</strong></li>{% endfor %}
-            </ul>
+            <ul>{% for point in trend %}<li><span>{{ point.year }}</span> <strong>{{ point.value|intcomma }}</strong></li>{% endfor %}</ul>
           </details>
         </figure>
-      {% else %}
-        <p class="card-body">This release has no reported all-levels totals.</p>
+      </section>
       {% endif %}
-    </section>
+    </div>
 
-    <section class="card checks" aria-labelledby="checks-title">
-      <div class="card-heading">
-        <div><h2 id="checks-title">Figures to verify</h2><p>Match these values on the Excel Report sheet.</p></div>
-      </div>
-      <table class="figures-table">
-        <thead><tr><th scope="col">Level of study</th><th scope="col">Year</th><th scope="col">Enrolments</th></tr></thead>
-        <tbody>
-        {% for metric in metrics %}
-          <tr>
-            <th scope="row">{{ metric.level }}</th><td>{{ metric.year }}</td>
-            <td>{% if metric.status == "Reported" %}{{ metric.value|intcomma }}{% else %}{{ metric.status }}{% endif %}</td>
-          </tr>
-        {% endfor %}
-        </tbody>
-        {% if totals %}
-          <tfoot>
-          {% for metric in totals %}
-            <tr>
-              <th scope="row">Published total <small>{{ metric.level }}</small></th><td>{{ metric.year }}</td>
-              <td>{% if metric.status == "Reported" %}{{ metric.value|intcomma }}{% else %}{{ metric.status }}{% endif %}</td>
-            </tr>
-          {% endfor %}
-          </tfoot>
-        {% endif %}
-      </table>
-    </section>
+    <div class="card dashboard-panel release-sidebar">
+      <section id="current-release" aria-labelledby="release-title">
+        <header class="release-heading">
+          <h2 id="release-title">Current release</h2>
+          <a class="button secondary" href="{% url 'manifest' report.slug release.release_id %}">View manifest</a>
+        </header>
+        <div class="release-summary">
+          <p><strong>{{ release.label }}</strong></p>
+          <p>{% if release.source_url %}Published extract{% else %}Synthetic demo{% endif %} · {{ row_count }} rows</p>
+        </div>
+        <dl class="release-facts">
+          <div><dt>Status</dt><dd>Approved</dd></div>
+          <div><dt>Release ID</dt><dd class="release-id">{{ release.release_id }}</dd></div>
+          {% if release.source_url %}<div><dt>Source</dt><dd><a href="{{ release.source_url }}">HESA Figure 3</a></dd></div>{% endif %}
+        </dl>
+      </section>
+
+      <section class="dashboard-section" id="downloads" aria-labelledby="source-title">
+        <h3 id="source-title">Downloads</h3>
+        <div class="actions release-actions">
+          <a class="button" href="{% url 'workbook' report.slug %}">Download Excel workbook</a>
+          <a class="button secondary" href="{% url 'current-csv' report.slug %}">Download CSV</a>
+        </div>
+        <ul class="file-list" role="list">
+          <li><a href="{% url 'public-package' report.slug release.release_id %}">Excel and Power BI package <span>ZIP</span></a></li>
+          <li><a href="{% url 'workbook' report.slug %}?release={{ release.release_id|urlencode }}">Pinned workbook <span>XLSX</span></a></li>
+          <li><a href="{% url 'pinned-csv' report.slug release.release_id %}">Pinned data export <span>CSV</span></a></li>
+          <li><a href="{% url 'query' report.slug %}">Power Query script <span>M</span></a></li>
+        </ul>
+      </section>
+
+      <section class="dashboard-section" id="excel-refresh" aria-labelledby="refresh-title">
+        <h3 id="refresh-title">Refresh in Excel Desktop</h3>
+        <ol class="refresh-list">
+          <li>Open the workbook and enable external data connections if prompted.</li>
+          <li>Select <strong>Data → Refresh All</strong>. Choose Anonymous if Excel asks for credentials.</li>
+          <li>Check <strong>Loaded release</strong> and the figures on the Report sheet.</li>
+        </ol>
+      </section>
+    </div>
   </div>
-
-  <div class="detail-grid lower-grid" id="downloads">
-    <section class="card refresh" aria-labelledby="refresh-title">
-      <div class="card-heading"><div><h2 id="refresh-title">Refresh in Excel Desktop</h2><p>Confirm the release and its figures after each refresh.</p></div></div>
-      <ol role="list">
-        <li><span aria-hidden="true">1</span><div>Open the workbook and enable external data connections if prompted.</div></li>
-        <li><span aria-hidden="true">2</span><div>Select <strong>Data → Refresh All</strong>. Choose Anonymous if Excel asks for credentials.</div></li>
-        <li><span aria-hidden="true">3</span><div>Check <strong>Loaded release</strong> and the figures on the Report sheet.</div></li>
-      </ol>
-    </section>
-
-    <section class="card source" aria-labelledby="source-title">
-      <div class="card-heading"><div><h2 id="source-title">Release files</h2>{% if release.source_url %}<p>Reproduce this snapshot from <a href="{{ release.source_url }}">HESA SB273 Figure 3</a>.</p>{% else %}<p>{{ release.source_notes }}</p>{% endif %}</div></div>
-      <ul class="file-list" role="list">
-        <li><a href="{% url 'workbook' report.slug %}?release={{ release.release_id|urlencode }}">Pinned workbook <span>XLSX</span></a></li>
-        <li><a href="{% url 'pinned-csv' report.slug release.release_id %}">Pinned data export <span>CSV</span></a></li>
-        <li><a href="{% url 'query' report.slug %}">Power Query script <span>M</span></a></li>
-        <li><a href="{% url 'public-package' report.slug release.release_id %}">Migration package <span>ZIP</span></a></li>
-        <li><a href="{% url 'manifest' report.slug release.release_id %}">Release manifest <span>JSON</span></a></li>
-      </ul>
-    </section>
-  </div>
+</div>
 {% endblock %}

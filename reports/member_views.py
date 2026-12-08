@@ -1,6 +1,7 @@
 import logging
 import subprocess
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
@@ -10,7 +11,8 @@ from django.views.decorators.http import require_safe
 from .access import ANALYST, PUBLISHER, REVIEWER, workspace_report
 from .imports import source_contents
 from .packages import migration_package
-from .views import csv_response, public_release, release_manifest
+from .views import csv_response, feed_route, public_release, release_manifest
+from .workbooks import power_query
 
 logger = logging.getLogger(__name__)
 
@@ -38,9 +40,9 @@ def member_manifest(request, report_id, release_id):
     return JsonResponse(release_manifest(member_release(request.user, report_id, release_id)))
 
 
-def package_response(release, workspace):
+def package_response(release, workspace, public_query=None):
     try:
-        return migration_package(release, workspace)
+        return migration_package(release, workspace, public_query)
     except (OSError, subprocess.SubprocessError):
         logger.exception("Migration package generation failed for release %s", release.release_id)
         return HttpResponse("Migration package generation is temporarily unavailable.", status=503)
@@ -55,7 +57,10 @@ def member_package(request, report_id, release_id):
 
 @require_safe
 def public_package(request, report_id, release_id):
-    return package_response(public_release(report_id, release_id), False)
+    release = public_release(report_id, release_id)
+    origin = settings.PUBLIC_BASE_URL or request.build_absolute_uri("/").rstrip("/")
+    query = power_query(origin, feed_route(report_id, release.release_id))
+    return package_response(release, False, query)
 
 
 @login_required

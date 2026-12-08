@@ -13,12 +13,12 @@ OFFICE_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationship
 QUERY_PATH = Path(__file__).with_name("power-query.m")
 
 
+def m_string(value):
+    return '"' + value.replace("#(", "#(#)(").replace('"', '""') + '"'
+
+
 def power_query(base_url, feed_path):
     template = QUERY_PATH.read_text(encoding="utf-8")
-
-    def m_string(value):
-        return '"' + value.replace("#(", "#(#)(").replace('"', '""') + '"'
-
     return template.replace("__BASE_URL__", m_string(base_url)).replace(
         "__FEED_PATH__", m_string(feed_path.lstrip("/")),
     )

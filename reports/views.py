@@ -54,14 +54,32 @@ def report_page(request):
         (previous_year, previous), (latest_year, latest) = trend[-2:]
         if previous and int(latest_year[:4]) - int(previous_year[:4]) == 1:
             year_change = (latest - previous) * 100 / previous
+    by_year = dict(trend)
+    for metric in metrics:
+        total = by_year.get(metric["year"])
+        value = metric["value"]
+        metric["share"] = 100 * value / total if total and value is not None and value <= total else None
+    latest_total = next((metric for metric in metrics if metric["is_total"]), None)
+    if latest_total and latest_total["value"] is not None:
+        latest_total["bar_percent"] = 100 * latest_total["value"] / chart_max
+    points = [
+        {"year": year, "value": value, "x": (index + 0.5) * 100 / len(trend), "y": 100 - value * 100 / chart_max}
+        for index, (year, value) in enumerate(trend)
+    ]
+    coordinates = [f"{point['x']:.3f}% {point['y']:.3f}%" for point in points]
+    lower_edge = [f"{point['x']:.3f}% calc({point['y']:.3f}% + 2px)" for point in reversed(points)]
+    area = [f"{points[0]['x']:.3f}% 100%", *coordinates, f"{points[-1]['x']:.3f}% 100%"] if points else []
     return render(request, "reports/report.html", {
         "report": release.report,
         "release": release,
         "metrics": [metric for metric in metrics if not metric["is_total"]],
         "totals": [metric for metric in metrics if metric["is_total"]],
+        "headline_total": latest_total,
+        "chart_limit": f"{3 * tick:,}m",
         "row_count": len(rows),
-        "trend": [{"year": year, "value": value, "percent": round(value * 100 / chart_max, 2)}
-                  for year, value in trend],
+        "trend": points,
+        "trend_area": f"polygon({', '.join(area)})" if len(points) > 1 else "none",
+        "trend_line": f"polygon({', '.join(coordinates + lower_edge)})" if len(points) > 1 else "none",
         "chart_ticks": [f"{amount * tick}m" for amount in (3, 2, 1)] + ["0"],
         "year_change": year_change,
     })
