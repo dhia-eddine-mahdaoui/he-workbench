@@ -65,14 +65,14 @@ class MappingForm(forms.Form):
 @login_required
 @never_cache
 @require_http_methods(["GET", "POST"])
-def imports(request, report_id):
-    report = workspace_report(request.user, report_id, IMPORT_VIEWERS)
+def imports(request, report_id, new_import=False):
+    uploading = new_import or request.method == "POST"
+    report = workspace_report(request.user, report_id, EDITORS if uploading else IMPORT_VIEWERS)
     can_upload = request.user.is_superuser or report.organisation.memberships.filter(
         user=request.user, role__in=EDITORS,
     ).exists()
     form = UploadForm(request.POST or None, request.FILES or None)
     if request.method == "POST":
-        workspace_report(request.user, report_id, EDITORS)
         if form.is_valid():
             upload = form.cleaned_data["source_file"]
             try:
@@ -81,9 +81,13 @@ def imports(request, report_id):
                 form.add_error("source_file", str(exc))
             else:
                 return redirect("map-source", report.slug, source.pk)
+    if uploading:
+        return render(request, "reports/new_import.html", {
+            "report": report, "form": form, "section": "imports",
+        })
     jobs = ImportJob.objects.filter(source__report=report).select_related("source", "candidate").order_by("-pk")[:30]
     return render(request, "reports/imports.html", {
-        "report": report, "form": form, "jobs": jobs, "can_upload": can_upload, "section": "imports",
+        "report": report, "jobs": jobs, "can_upload": can_upload, "section": "imports",
     })
 
 

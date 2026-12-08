@@ -1,0 +1,20 @@
+{% extends "reports/base.html" %}
+{% block title %}New report | HE Data Migration Workbench{% endblock %}
+{% block breadcrumb %}New report{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <a class="text-link" href="{% url 'workspace' %}">Back to workspace reports</a>
+  <h1>New report</h1>
+  <p class="lede">Use an existing report’s approved release and figures as the starting point for a private report in the same organisation.</p>
+</header>
+<section class="card" aria-labelledby="report-details">
+  <div class="card-heading"><h2 id="report-details">Report details</h2></div>
+  {% if has_sources %}
+  <form class="card-body form-fields" method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <div><button class="button">Create report</button></div>
+  </form>
+  {% else %}<p class="card-body muted">You need an approved release in a report you can edit to create a new report.</p>{% endif %}
+</section>
+{% endblock %}

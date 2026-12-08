@@ -6,6 +6,6 @@
     {% endif %}
     <a href="{% url 'comparisons' report.slug %}"{% if section == "comparisons" %} aria-current="page"{% endif %}>Comparisons</a>
     <a href="{% url 'releases' report.slug %}"{% if section == "releases" %} aria-current="page"{% endif %}>Releases</a>
-    <a href="{% url 'assistant-access' report.slug %}"{% if section == "assistant" %} aria-current="page"{% endif %}>Assistant access</a>
+    <a href="{% url 'assistant-access' report.slug %}"{% if section == "assistant" %} aria-current="page"{% endif %}>MCP access</a>
   </div>
 {% endif %}

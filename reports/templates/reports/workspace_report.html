@@ -6,6 +6,10 @@
   <a class="text-link" href="{% url 'workspace' %}">All workspace reports</a>
   <h1>{{ report.title }}</h1>
   <p class="lede">Current release {{ report.current_release.label|default:"None" }}</p>
+  <div class="actions compact-actions">
+    {% if can_upload %}<a class="button" href="{% url 'new-import' report.slug %}">New import</a>{% endif %}
+    <a class="button secondary" href="{% url 'assistant-access' report.slug %}">Connect Claude or Codex</a>
+  </div>
 </header>
 <div class="stack workspace-actions">
   {% if can_view_imports %}
@@ -18,9 +22,6 @@
   </section>
   <section class="card">
     <div class="card-heading"><div><h2>Releases</h2><p>Download approved snapshots or check publication history.</p></div><a class="button secondary" href="{% url 'releases' report.slug %}">View releases</a></div>
-  </section>
-  <section class="card">
-    <div class="card-heading"><div><h2>Assistant access</h2><p>Connect a local MCP client to this report.</p></div><a class="button secondary" href="{% url 'assistant-access' report.slug %}">Manage access</a></div>
   </section>
 </div>
 {% endblock %}

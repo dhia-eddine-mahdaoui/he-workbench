@@ -1,10 +1,11 @@
 {% extends "reports/base.html" %}
-{% block title %}Assistant access | HE Data Migration Workbench{% endblock %}
-{% block breadcrumb %}Assistant access{% endblock %}
+{% block title %}MCP access | HE Data Migration Workbench{% endblock %}
+{% block breadcrumb %}MCP access{% endblock %}
 {% block content %}
 <div class="page-heading">
-  <p class="eyebrow">{{ report.title }}</p><h1>Assistant access</h1>
-  <p class="lede">Connect Claude Code, Codex, or another local MCP client to this report.</p>
+  <a class="text-link" href="{% url 'integrations' %}">All AI &amp; MCP connections</a>
+  <h1>MCP access</h1>
+  <p class="lede">{{ report.title }}</p>
 </div>
 <div class="stack">
   {% if secret %}
@@ -16,6 +17,21 @@
   <section class="card" aria-labelledby="create-token">
     <div class="card-heading"><div><h2 id="create-token">Create a token</h2><p>Tokens expire after 30 days. A connected assistant can read comparison figures for this report.</p></div></div>
     <form class="card-body form-fields" method="post">{% csrf_token %}{{ form.as_p }}<div><button class="button">Create assistant token</button></div></form>
+  </section>
+  <section class="card" aria-labelledby="client-setup">
+    <div class="card-heading"><div><h2 id="client-setup">Connect your client</h2><p>Run the command for your client from a terminal in the Workbench checkout.</p></div></div>
+    <div class="card-body stack mcp-setup">
+      <p>Create a token for each client you use. Save each token by itself in the matching file below, outside the checkout, and set its permissions to <code>600</code>.</p>
+      <div><h3>Codex</h3>
+        <p>Token file <code>~/.config/he-workbench/{{ report.slug }}-codex.token</code></p>
+        <pre><code>codex mcp add he-workbench-{{ report.slug }} -- uv --directory "$PWD" run --locked python -m workbench.mcp_server --url {{ mcp_url }} --token-file "$HOME/.config/he-workbench/{{ report.slug }}-codex.token"</code></pre>
+      </div>
+      <div><h3>Claude Code</h3>
+        <p>Token file <code>~/.config/he-workbench/{{ report.slug }}-claude.token</code></p>
+        <pre><code>claude mcp add --transport stdio --scope local he-workbench-{{ report.slug }} -- uv --directory "$PWD" run --locked python -m workbench.mcp_server --url {{ mcp_url }} --token-file "$HOME/.config/he-workbench/{{ report.slug }}-claude.token"</code></pre>
+      </div>
+      <p>Start a new session in your client and ask it to list recent imports or explain a comparison.</p>
+    </div>
   </section>
   <section class="card" aria-labelledby="your-tokens">
     <div class="card-heading"><h2 id="your-tokens">Your tokens for this report</h2></div>

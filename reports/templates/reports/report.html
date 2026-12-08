@@ -5,7 +5,11 @@
 {% block content %}
 <div class="report-dashboard">
   <header class="dashboard-heading">
-    <h1>{% if dashboard_view == "verification" %}Verification{% elif dashboard_view == "downloads" %}Downloads{% else %}Dashboard{% endif %}</h1>
+    <div class="heading-actions">
+      <h1>{% if dashboard_view == "verification" %}Verification{% elif dashboard_view == "downloads" %}Downloads{% else %}Dashboard{% endif %}</h1>
+      {% if request.user.is_authenticated %}<a class="button secondary" href="{% url 'workspace' %}">Open workspace</a>
+      {% else %}<a class="button secondary" href="{% url 'login' %}?next={% url 'workspace' %}">Sign in to workspace</a>{% endif %}
+    </div>
     <nav class="dashboard-tabs" aria-label="Dashboard sections">
       <a href="{% url 'demo-report' %}"{% if dashboard_view == "overview" %} aria-current="page"{% endif %}>Enrolments</a>
       <a href="{% url 'demo-verification' %}"{% if dashboard_view == "verification" %} aria-current="page"{% endif %}>Verification</a>

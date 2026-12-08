@@ -1,6 +1,7 @@
 import secrets
 from datetime import timedelta
 from hashlib import sha256
+from shlex import quote
 
 from django import forms
 from django.contrib import messages
@@ -73,6 +74,7 @@ def assistant_access(request, report_id):
             del form.fields["can_prepare"]
     return render(request, "reports/assistant_access.html", {
         "report": report, "section": "assistant", "form": form, "secret": secret, "now": timezone.now(),
+        "mcp_url": quote(request.build_absolute_uri("/").rstrip("/")),
         "tokens": report.assistant_tokens.filter(user=request.user).order_by("-pk"),
     })
 

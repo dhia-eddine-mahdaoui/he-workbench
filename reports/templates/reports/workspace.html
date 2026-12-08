@@ -2,14 +2,21 @@
 {% block title %}Workspace reports | HE Data Migration Workbench{% endblock %}
 {% block breadcrumb %}Workspace reports{% endblock %}
 {% block content %}
-<div class="page-heading"><h1>Workspace reports</h1><p class="lede">Open a report to view its approved releases and migration history.</p></div>
+<header class="page-heading heading-actions">
+  <div><h1>Workspace reports</h1><p class="lede">Manage your reports, imports, and releases.</p></div>
+  <div class="actions">
+    <a class="button secondary" href="{% url 'integrations' %}">Connect an AI assistant</a>
+    {% if writable_report_ids %}<a class="button" href="{% url 'new-report' %}">New report</a>{% endif %}
+  </div>
+</header>
 <section class="card" aria-labelledby="workspace-reports">
   <div class="card-heading"><h2 id="workspace-reports">Reports you can access</h2></div>
   {% if reports %}
   <div class="table-scroll" tabindex="0" role="region" aria-labelledby="workspace-reports"><table>
-    <thead><tr><th scope="col">Report</th><th scope="col">Organisation</th><th scope="col">Current release</th></tr></thead>
+    <thead><tr><th scope="col">Report</th><th scope="col">Organisation</th><th scope="col">Current release</th>{% if writable_report_ids %}<th scope="col">Actions</th>{% endif %}</tr></thead>
     <tbody>{% for item in reports %}<tr>
       <th scope="row"><a href="{% url 'workspace-report' item.slug %}">{{ item.title }}</a></th><td>{{ item.organisation.name }}</td><td>{{ item.current_release.label|default:"None" }}</td>
+      {% if writable_report_ids %}<td>{% if item.pk in writable_report_ids %}<a href="{% url 'new-import' item.slug %}">New import<span class="sr-only"> for {{ item.title }}</span></a>{% endif %}</td>{% endif %}
     </tr>{% endfor %}</tbody>
   </table></div>
   {% else %}<p class="card-body muted">Your account has no assigned reports.</p>{% endif %}

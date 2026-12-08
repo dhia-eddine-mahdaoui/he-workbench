@@ -1,0 +1,22 @@
+{% extends "reports/base.html" %}
+{% block title %}AI &amp; MCP | HE Data Migration Workbench{% endblock %}
+{% block breadcrumb %}AI &amp; MCP{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <h1>AI &amp; MCP</h1>
+  <p class="lede">Connect Claude Code, Codex, or another MCP client to review imports and release comparisons.</p>
+</header>
+<section class="card" aria-labelledby="connect-report">
+  <div class="card-heading"><div><h2 id="connect-report">Choose a report to connect</h2><p>Each connection has its own token and access to one report.</p></div></div>
+  {% if reports %}
+  <ul class="release-queue">
+    {% for item in reports %}
+    <li>
+      <div><h3>{{ item.title }}</h3><p class="muted">{{ item.organisation.name }}</p></div>
+      <a class="button secondary" href="{% url 'assistant-access' item.slug %}">Configure MCP<span class="sr-only"> for {{ item.title }}</span></a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="card-body muted">You need access to a workspace report before you can connect a client.</p>{% endif %}
+</section>
+{% endblock %}

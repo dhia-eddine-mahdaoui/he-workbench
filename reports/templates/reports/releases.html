@@ -2,7 +2,11 @@
 {% block title %}Releases | HE Data Migration Workbench{% endblock %}
 {% block breadcrumb %}Releases{% endblock %}
 {% block content %}
-<div class="page-heading"><p class="eyebrow">{{ report.title }}</p><h1>Releases</h1><p class="lede">Review candidates, retrieve approved snapshots, and trace publication decisions.</p></div>
+<header class="page-heading heading-actions">
+  <div><p class="eyebrow">{{ report.title }}</p><h1>Releases</h1>
+    <p class="lede">Review candidates, retrieve approved snapshots, and trace publication decisions.</p></div>
+  {% if can_queue %}<a class="button" href="{% url 'new-import' report.slug %}">New import</a>{% endif %}
+</header>
 <div class="stack">
   <section class="card" aria-labelledby="current-release-title">
     <div class="card-heading"><h2 id="current-release-title">Current release</h2></div>
