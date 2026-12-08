@@ -1,0 +1,10 @@
+{% extends "reports/base.html" %}
+{% block title %}Migration reconciliation | HE Data Migration Workbench{% endblock %}
+{% block breadcrumb %}Migration reconciliation{% endblock %}
+{% block content %}
+<div class="page-heading"><a class="text-link" href="{% url 'comparisons' report.slug %}">All comparisons</a><h1>Reconcile the original report</h1><p class="lede">Enter published enrolments from the original workflow using {{ release.label }} ({{ release.release_id }}). Use zero tolerance unless a difference has been agreed.</p></div>
+<section class="card" aria-labelledby="expected-heading">
+  <div class="card-heading"><h2 id="expected-heading">Original values and rebuilt filters</h2></div>
+  <form class="card-body form-fields" method="post">{% csrf_token %}{{ form.as_p }}<div><button class="button">Run reconciliation</button></div></form>
+</section>
+{% endblock %}

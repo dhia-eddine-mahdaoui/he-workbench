@@ -1,0 +1,27 @@
+{% extends "reports/base.html" %}
+{% block title %}Import status | HE Data Migration Workbench{% endblock %}
+{% block breadcrumb %}Import status{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <a class="text-link" href="{% url 'imports' report.slug %}">All imports</a>
+  <h1>{{ job.label }}</h1>
+  <p class="lede">{{ job.source.original_name }}</p>
+  <ol class="workflow" aria-label="Import progress"><li>1. Upload</li><li>2. Preview and map</li><li aria-current="step">3. Validate</li></ol>
+</div>
+<section class="card" aria-labelledby="status-heading">
+  <div class="card-heading"><div><h2 id="status-heading">{{ job.get_state_display }}</h2><p>Validation attempt {{ job.attempts }}</p></div></div>
+  <div class="card-body">
+    {% if job.error %}<p class="error-text" role="alert">{{ job.error }}</p>{% endif %}
+    {% if job.candidate %}<p>Candidate release <strong>{{ job.candidate.release_id }}</strong> contains {{ job.candidate.observations.count }} observations.</p>{% endif %}
+    <div class="actions compact-actions">
+      {% if job.candidate and not job.candidate.approved %}
+        <form method="post" action="{% url 'compare-candidate' report.slug job.candidate.release_id %}">{% csrf_token %}<button class="button">Compare with current release</button></form>
+      {% endif %}
+      {% if job.state == "queued" or job.state == "running" %}<a class="button secondary" href="{% url 'import-job' report.slug job.pk %}">Check status</a>{% endif %}
+      {% if can_retry %}<form method="post" action="{% url 'retry-import' report.slug job.pk %}">{% csrf_token %}<button class="button">Retry validation</button></form>{% endif %}
+      <a class="text-link" href="{% url 'member-source' report.slug job.source_id %}">Download original CSV</a>
+      {% if can_edit %}<a class="text-link" href="{% url 'map-source' report.slug job.source_id %}">Review field mapping</a>{% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

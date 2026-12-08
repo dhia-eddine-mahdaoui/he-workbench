@@ -1,0 +1,30 @@
+revision: enrolments-uk-domiciled-demo-v1
+unit: enrolments
+population: Synthetic subset limited to students with a UK permanent address
+key: [academic_year, study_level]
+fields:
+  academic_year:
+    type: academic_year
+    aliases: [Year, Academic year]
+  study_level:
+    type: category
+    aliases: [Level, Level of study]
+    categories:
+      - All levels of study
+      - First degree
+      - Undergraduate
+      - Postgraduate
+      - Postgraduate taught
+      - Postgraduate research
+      - Other undergraduate
+      - Total other undergraduate
+  value:
+    type: count
+    aliases: [Enrolments, Number]
+    missing:
+      suppressed: ["[suppressed]"]
+      unavailable: ["", "[unavailable]"]
+  observation_status:
+    type: status
+    optional: true
+    aliases: [Status, Observation status]

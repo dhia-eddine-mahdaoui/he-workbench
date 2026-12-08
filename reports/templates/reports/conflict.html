@@ -1,0 +1,7 @@
+{% extends "reports/base.html" %}
+{% block title %}Release action | HE Data Migration Workbench{% endblock %}
+{% block breadcrumb %}Release action{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>Release action needs attention</h1><p class="lede error-text" role="alert">{{ error }}</p></div>
+<a class="button secondary" href="{% url 'releases' report.slug %}">Return to releases</a>
+{% endblock %}

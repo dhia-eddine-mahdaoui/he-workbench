@@ -1,5 +1,6 @@
 import logging
 import subprocess
+from math import ceil
 
 from django.conf import settings
 from django.http import Http404, HttpResponse
@@ -21,11 +22,11 @@ XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 def public_release(report_id, release_id=None):
     releases = DatasetRelease.objects.select_related("report").filter(
-        report__slug=report_id, report__public_demo=True, approved=True,
+        report__slug=report_id, report__public_demo=True, approved=True, public_demo=True, withdrawn=False,
     )
     if release_id is None:
         report = get_object_or_404(Report, slug=report_id, public_demo=True)
-        return get_object_or_404(releases, pk=report.current_release_id)
+        return get_object_or_404(releases, pk=report.public_current_release_id)
     return get_object_or_404(releases, release_id=release_id)
 
 
@@ -40,12 +41,29 @@ def report_page(request):
     release = public_release(DEMO_REPORT)
     rows = release_rows(release)
     metrics = report_metrics(release.report, rows)
+    total_levels = {metric["level"] for metric in metrics if metric["is_total"]}
+    trend = sorted(
+        (row["academic_year"], int(row["value"]))
+        for row in rows
+        if row["study_level"] in total_levels and row["observation_status"] == "reported"
+    )[-8:]
+    tick = max(1, ceil(max((value for _, value in trend), default=0) / 3_000_000))
+    chart_max = tick * 3_000_000
+    year_change = None
+    if len(trend) >= 2:
+        (previous_year, previous), (latest_year, latest) = trend[-2:]
+        if previous and int(latest_year[:4]) - int(previous_year[:4]) == 1:
+            year_change = (latest - previous) * 100 / previous
     return render(request, "reports/report.html", {
         "report": release.report,
         "release": release,
         "metrics": [metric for metric in metrics if not metric["is_total"]],
         "totals": [metric for metric in metrics if metric["is_total"]],
         "row_count": len(rows),
+        "trend": [{"year": year, "value": value, "percent": round(value * 100 / chart_max, 2)}
+                  for year, value in trend],
+        "chart_ticks": [f"{amount * tick}m" for amount in (3, 2, 1)] + ["0"],
+        "year_change": year_change,
     })
 
 
@@ -72,7 +90,11 @@ def pinned_csv(request, report_id, release_id):
 @permission_classes([AllowAny])
 def manifest(request, report_id, release_id):
     release = public_release(report_id, release_id)
-    return Response({
+    return Response(release_manifest(release))
+
+
+def release_manifest(release):
+    return {
         "release_id": release.release_id,
         "label": release.label,
         "source_url": release.source_url,
@@ -83,7 +105,8 @@ def manifest(request, report_id, release_id):
         "contract_revision": release.contract_revision,
         "mapping_revision": release.mapping_revision,
         "export_sha256": release.export_sha256,
-    })
+        "synthetic_demo": release.public_demo and not release.source_url,
+    }
 
 
 def download_context(request, report_id):

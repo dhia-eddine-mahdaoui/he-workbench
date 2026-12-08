@@ -1,6 +1,6 @@
 # HE Data Migration Workbench
 
-Milestone 1 is a public report that Excel Desktop can connect to using Power Query. The report reproduces selected UK enrolment counts from HESA’s SB273 Figure 3 release.
+The workbench reproduces selected UK enrolment counts from HESA’s SB273 Figure 3 release. Its authenticated workspace covers CSV validation, same-release reconciliation, candidate review, publication, rollback and portable snapshots.
 
 ## Run locally
 
@@ -41,3 +41,18 @@ The seed uses eight rounded, unsuppressed counts transcribed from the [Figure 3 
 The current CSV is revalidatable. The pinned CSV always addresses one release ID. Each returns the complete eight-row demo export, with a single release ID across its rows. Both are available from the report, along with the manifest and a portable Power Query script.
 
 Run the PostgreSQL-backed checks with `uv run pytest` after starting the database and running `npm ci`.
+
+
+## Run the release workflow
+
+In a second terminal run `uv run manage.py work_imports` to process queued jobs. Create a local administrator with `uv run manage.py createsuperuser` and sign in from the report. Ordinary accounts use reader, analyst, reviewer or publisher memberships per organisation. The superuser is intended for local setup and administration.
+
+1. Open **Imports**, upload a CSV, check its headers and sample rows, and map the required fields. The bundled published extract is a usable sample. Save a mapping profile if you want to apply it later.
+2. Queue validation and check the job. Row-level errors identify a source column. A corrected mapping creates a new job; resubmitting the same file and mapping returns the original job.
+3. In **Comparisons**, record the original workflow and reconcile values from the same release. For an import candidate, use **Compare with current release** to inspect changes across releases.
+4. Review the findings, publish an eligible candidate with release notes, and use **Releases** to roll back with a reason. Wagtail manages release note revisions at `/cms/`. The publication event retains the exact approved revision.
+5. Download a migration package for an approved release. It includes the snapshot, folder-connected Excel workbook, query, manifest and mapping. Workspace packages also include recorded comparisons and the publication notes. The included readme describes the single folder path to change in Excel.
+
+Run `uv run manage.py queue_demo_releases` to queue the compatible, changed-definition, and suppression examples. Each is labelled synthetic. Only the original public extract and these explicitly seeded synthetic releases are eligible for the anonymous feeds. Uploaded sources and approved private releases stay within the organisation. Use the Releases page to download private CSVs and refresh them from an approved folder.
+
+Local sources are stored in `private-media/` outside static file serving. Set `WORKBENCH_PRIVATE_S3_BUCKET` and, where needed, `WORKBENCH_PRIVATE_S3_ENDPOINT` and `WORKBENCH_PRIVATE_S3_REGION` to use a private S3-compatible bucket. Use the runtime's AWS credential provider and share the storage configuration between the web app and worker.

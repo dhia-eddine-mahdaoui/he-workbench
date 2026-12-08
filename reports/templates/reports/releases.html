@@ -1,0 +1,52 @@
+{% extends "reports/base.html" %}
+{% block title %}Releases | HE Data Migration Workbench{% endblock %}
+{% block breadcrumb %}Releases{% endblock %}
+{% block content %}
+<div class="page-heading"><p class="eyebrow">{{ report.title }}</p><h1>Releases</h1><p class="lede">Review candidates, retrieve approved snapshots, and trace publication decisions.</p></div>
+<div class="stack">
+  <section class="card" aria-labelledby="approved-title">
+    <div class="card-heading"><div><h2 id="approved-title">Approved releases</h2><p>Current workspace release {{ report.current_release.label|default:"None" }}{% if report.public_current_release and report.public_current_release_id != report.current_release_id %} · Public demo {{ report.public_current_release.label }}{% endif %}</p></div></div>
+    {% if approved %}
+    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="approved-title">
+      <table><thead><tr><th scope="col">Release</th><th scope="col">Visibility</th><th scope="col">Downloads</th>{% if can_publish %}<th scope="col">Restore</th>{% endif %}</tr></thead><tbody>
+      {% for release in approved %}
+        <tr>
+          <th scope="row">{{ release.label }}{% if report.current_release_id == release.pk %} · Current{% endif %}</th>
+          <td>{% if release.public_demo %}Public demo{% else %}Workspace only{% endif %}</td>
+          <td><a href="{% url 'member-pinned-csv' report.slug release.release_id %}">CSV</a> · <a href="{% url 'member-package' report.slug release.release_id %}">Migration package</a></td>
+          {% if can_publish %}<td>
+          {% if report.current_release_id != release.pk %}
+            <details><summary>Roll back to this release</summary>
+              <form class="form-fields compact-actions" method="post" action="{% url 'rollback' report.slug release.release_id %}">
+                {% csrf_token %}
+                <label for="rollback-{{ release.pk }}">Rollback reason</label>
+                <input id="rollback-{{ release.pk }}" name="reason" required maxlength="2000">
+                <input type="hidden" name="version" value="{{ report.publication_version }}">
+                <div><button class="button secondary">Roll back</button></div>
+              </form>
+            </details>
+          {% endif %}
+          </td>{% endif %}
+        </tr>
+      {% endfor %}
+      </tbody></table>
+    </div>
+    {% else %}<p class="card-body muted">No approved releases yet.</p>{% endif %}
+  </section>
+  <section class="card" aria-labelledby="queue-title">
+    <div class="card-heading"><div><h2 id="queue-title">Review queue</h2><p>Candidate comparisons against the current release.</p></div></div>
+    {% if queue %}
+    <ul class="file-list">{% for item in queue %}<li><a href="{% url 'comparison' report.slug item.pk %}">{{ item.subject.label }} <span>{{ item.get_outcome_display }}</span></a></li>{% endfor %}</ul>
+    {% else %}<p class="card-body muted">No candidates are awaiting review.</p>{% endif %}
+  </section>
+  <section class="card" aria-labelledby="history-title">
+    <div class="card-heading"><h2 id="history-title">Publication history</h2></div>
+    {% if events %}
+    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="history-title"><table>
+      <thead><tr><th scope="col">Action</th><th scope="col">Previous</th><th scope="col">Release</th><th scope="col">Publisher</th><th scope="col">Reason</th></tr></thead>
+      <tbody>{% for event in events %}<tr><th scope="row">{{ event.get_action_display }} · {{ event.created_at|date:"j M Y, H:i" }}</th><td>{{ event.prior.label }}</td><td>{{ event.release.label }}</td><td>{{ event.actor.get_username }}</td><td>{{ event.reason }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="card-body muted">Publication and rollback events appear here.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

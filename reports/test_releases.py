@@ -1,0 +1,97 @@
+import csv
+import io
+from zipfile import ZipFile
+
+import pytest
+from django.core.management import call_command
+from django.urls import reverse
+
+from .comparisons import compare_releases, reconcile
+from .models import ComparisonRun, Finding, Membership, PublicationEvent, Report, ReviewDecision
+
+from .test_imports import SEED
+
+
+@pytest.fixture
+def workspace(client, db, django_user_model, settings, tmp_path):
+    settings.STORAGES = settings.STORAGES | {
+        "private": {"BACKEND": "django.core.files.storage.FileSystemStorage", "OPTIONS": {"location": tmp_path}},
+    }
+    call_command("seed_workbench", stdout=io.StringIO())
+    call_command("queue_demo_releases", stdout=io.StringIO())
+    for _ in range(3):
+        call_command("work_imports", once=True)
+    report = Report.objects.get()
+    user = django_user_model.objects.create_user(username="publisher")
+    Membership.objects.create(user=user, organisation=report.organisation, role="publisher")
+    client.force_login(user)
+    return report, user
+
+
+def accept_changes(comparison, user):
+    for finding in comparison.findings.filter(outcome=ComparisonRun.Outcome.REVIEW):
+        ReviewDecision.objects.create(finding=finding, reviewer=user, reason="Verified in this synthetic fixture.")
+
+
+def test_same_release_reconciliation_exposes_changed_filter(workspace):
+    report, user = workspace
+    release = report.current_release
+    expected = [{
+        "academic_year": "2024/25", "study_level": "First degree",
+        "rebuilt_level": "First degree", "value": 1_920_660, "tolerance": 0,
+    }]
+    exact = reconcile(report, release, user, expected)
+    assert exact.outcome == ComparisonRun.Outcome.PASS
+    mismatch = reconcile(report, release, user, [expected[0] | {"rebuilt_level": "Postgraduate"}])
+    assert mismatch.baseline_id == mismatch.subject_id
+    assert mismatch.outcome == ComparisonRun.Outcome.BLOCKED
+    assert mismatch.findings.get().actual == 796_550
+
+
+def test_blocked_then_publish_suppression_rollback_and_package(client, workspace):
+    report, user = workspace
+    old = report.current_release
+    csv_url = reverse("current-csv", args=[report.slug])
+    pinned_url = reverse("pinned-csv", args=[report.slug, SEED])
+    blocked = compare_releases(report, old, report.releases.get(label__endswith="definition"), user)
+    assert blocked.findings.filter(kind=Finding.Kind.DEFINITION, outcome="blocked").exists()
+    assert client.post(reverse("publish", args=[report.slug, blocked.pk]), {"notes": "Blocked"}).status_code == 409
+    assert client.get(csv_url).content == bytes(old.export_csv)
+
+    candidate = report.releases.get(label__endswith="suppression")
+    compatible = compare_releases(report, old, candidate, user)
+    assert compatible.findings.get(study_level="Postgraduate").difference is None
+    accept_changes(compatible, user)
+    publish_url = reverse("publish", args=[report.slug, compatible.pk])
+    assert client.post(publish_url, {"notes": "Checked suppression."}).status_code == 302
+    assert client.post(publish_url, {"notes": "Concurrent publisher"}).status_code == 409
+    assert PublicationEvent.objects.get().note_revision.content["text"] == "Checked suppression."
+    rows = list(csv.DictReader(io.StringIO(client.get(csv_url).content.decode())))
+    assert {row["release_id"] for row in rows} == {candidate.release_id}
+    assert next(row for row in rows if row["study_level"] == "Postgraduate")["observation_status"] == "suppressed"
+    assert client.get(pinned_url).content == bytes(old.export_csv)
+    assert client.get(reverse("releases", args=[report.slug])).status_code == 200
+
+    package = client.get(reverse("member-package", args=[report.slug, candidate.release_id]))
+    assert package.status_code == 200
+    with ZipFile(io.BytesIO(package.content)) as archive:
+        assert archive.testzip() is None
+        assert b"File.Contents(CsvPath)" in archive.read("folder-query.m")
+        assert archive.read("release-notes.txt") == b"Checked suppression."
+        assert "comparison-results.json" in archive.namelist()
+
+    rollback_url = reverse("rollback", args=[report.slug, SEED])
+    assert client.post(rollback_url, {"version": 0, "reason": "Restore old release"}).status_code == 409
+    assert client.post(rollback_url, {"version": 1, "reason": "Restore old release"}).status_code == 302
+    assert client.get(csv_url).content == bytes(old.export_csv)
+    assert client.get(reverse("pinned-csv", args=[report.slug, candidate.release_id])).status_code == 200
+
+
+def test_workspace_download_and_sources_reject_other_org(client, workspace, django_user_model):
+    report, _ = workspace
+    source = report.source_files.first()
+    reader = django_user_model.objects.create_user(username="outsider")
+    client.force_login(reader)
+    assert client.get(reverse("member-current-csv", args=[report.slug])).status_code == 404
+    assert client.get(reverse("member-source", args=[report.slug, source.pk])).status_code == 404
+    assert client.get(reverse("member-package", args=[report.slug, SEED])).status_code == 404

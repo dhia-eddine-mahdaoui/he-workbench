@@ -1,0 +1,37 @@
+{% extends "reports/base.html" %}
+{% block title %}Imports | HE Data Migration Workbench{% endblock %}
+{% block breadcrumb %}Imports{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <p class="eyebrow">{{ report.title }}</p>
+  <h1>Imports</h1>
+  <p class="lede">Preview and validate a CSV before comparing it with the approved release.</p>
+</div>
+<div class="stack">
+  {% if can_upload %}
+  <section class="card" aria-labelledby="upload-heading">
+    <div class="card-heading"><h2 id="upload-heading">Upload a source file</h2></div>
+    <form class="card-body form-fields" method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <div class="compact-actions"><button class="button">Preview file</button></div>
+    </form>
+  </section>
+  {% endif %}
+  <section class="card" aria-labelledby="jobs-heading">
+    <div class="card-heading"><div><h2 id="jobs-heading">Recent imports</h2><p>Validation results and candidate releases.</p></div></div>
+    {% if jobs %}
+    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="jobs-heading">
+      <table>
+        <thead><tr><th scope="col">Release label</th><th scope="col">Source file</th><th scope="col">Status</th><th scope="col">Queued</th></tr></thead>
+        <tbody>
+        {% for job in jobs %}
+        <tr><th scope="row"><a href="{% url 'import-job' report.slug job.pk %}">{{ job.label }}</a></th><td>{{ job.source.original_name }}</td><td>{{ job.get_state_display }}</td><td>{{ job.created_at|date:"j M Y, H:i" }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p class="card-body muted">Imports appear here after you map and validate a file.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

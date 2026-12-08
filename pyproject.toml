@@ -7,6 +7,8 @@ dependencies = [
     "djangorestframework>=3.16,<4",
     "lxml>=5.4,<7",
     "psycopg[binary]>=3.2,<4",
+    "pyyaml>=6,<7",
+    "django-storages[s3]>=1.14,<2",
     "wagtail>=7.4,<7.5",
 ]
 

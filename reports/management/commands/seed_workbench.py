@@ -85,6 +85,7 @@ class Command(BaseCommand):
                 "contract_revision": "enrolments-v1",
                 "mapping_revision": "published-extract-v1",
                 "approved": True,
+                "public_demo": True,
                 "export_csv": data,
                 "export_sha256": sha256(data).hexdigest(),
             },
@@ -107,5 +108,6 @@ class Command(BaseCommand):
             )
         if report.current_release_id is None:
             report.current_release = release
-            report.save(update_fields=["current_release"])
+            report.public_current_release = release
+            report.save(update_fields=["current_release", "public_current_release"])
         self.stdout.write(self.style.SUCCESS(f"Seeded {release.release_id} ({len(observations)} observations)."))

@@ -1,0 +1,75 @@
+{% extends "reports/base.html" %}
+{% load humanize %}
+{% block title %}{{ comparison.get_kind_display }} | HE Data Migration Workbench{% endblock %}
+{% block breadcrumb %}{{ comparison.get_kind_display }}{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <a class="text-link" href="{% url 'comparisons' report.slug %}">All comparisons</a>
+  <h1>{{ comparison.get_kind_display }}</h1>
+  <p class="lede">
+    {% if comparison.kind == "migration" %}Same release · {{ comparison.subject.release_id }}
+    {% else %}{{ comparison.baseline.label }} → {{ comparison.subject.label }}{% endif %}
+  </p>
+  <p class="comparison-state" data-outcome="{{ comparison.outcome }}">
+    {% if comparison.kind == "release" and not blocking and not unreviewed %}Ready for publication{% else %}{{ comparison.get_outcome_display }}{% endif %}
+  </p>
+</div>
+<section class="card" aria-labelledby="findings-title">
+  <div class="card-heading"><div><h2 id="findings-title">Findings</h2><p>Open a source row to inspect the value, status, and reason.</p></div></div>
+  <form class="card-body filter-bar" method="get">
+    <label>Finding type <select name="kind"><option value="">All</option>{% for value, label in kinds %}<option value="{{ value }}" {% if kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label>Status <select name="outcome"><option value="">All</option>{% for value, label in outcomes %}<option value="{{ value }}" {% if outcome == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <button class="button secondary">Apply filters</button>
+  </form>
+  <div class="table-scroll" tabindex="0" role="region" aria-labelledby="findings-title">
+    <table><thead><tr><th scope="col">Finding</th><th scope="col">Expected</th><th scope="col">Actual</th><th scope="col">Difference</th><th scope="col">Status and source</th></tr></thead>
+    <tbody>
+      {% for finding in findings %}
+        <tr>
+          <th scope="row">{% if finding.study_level %}{{ finding.study_level }} · {{ finding.academic_year }}{% else %}{{ finding.get_kind_display }}{% endif %}</th>
+          <td>{{ finding.expected|intcomma|default_if_none:"—" }}</td>
+          <td>{{ finding.actual|intcomma|default_if_none:"—" }}</td>
+          <td>{{ finding.difference|intcomma|default_if_none:"—" }}</td>
+          <td>
+            <details>
+              <summary>{% if finding.decision %}Reviewed{% else %}{{ finding.get_outcome_display }}{% endif %}</summary>
+              <p>{{ finding.reason }}</p>
+              {% if finding.source.rebuilt_level %}<p>Rebuilt filter {{ finding.source.rebuilt_level }} · tolerance {{ finding.source.tolerance }}</p>{% endif %}
+              {% if finding.source.baseline %}<p>Baseline source {% if finding.source.baseline.release_id %}{{ finding.source.baseline.release_id }} ({{ finding.source.baseline.status }}){% else %}{{ finding.source.baseline }}{% endif %}</p>{% endif %}
+              {% if finding.source.subject %}<p>Subject source {% if finding.source.subject.release_id %}{{ finding.source.subject.release_id }} ({{ finding.source.subject.status }}){% else %}{{ finding.source.subject }}{% endif %}</p>{% endif %}
+              {% if finding.decision %}<p>Review reason: {{ finding.decision.reason }}</p>{% endif %}
+              {% if can_review and comparison.kind == "release" and finding.outcome == "review" and not finding.decision and not comparison.subject.approved %}
+              <form class="form-fields compact-actions" method="post" action="{% url 'accept-finding' report.slug comparison.pk finding.pk %}">
+                {% csrf_token %}
+                <label for="reason-{{ finding.pk }}">Review reason</label>
+                <textarea id="reason-{{ finding.pk }}" name="reason" rows="3" required maxlength="2000"></textarea>
+                <div><button class="button secondary">Accept change</button></div>
+              </form>
+              {% endif %}
+            </details>
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="5">No findings match these filters.</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+  {% if findings.has_other_pages %}
+    <nav class="card-body actions compact-actions" aria-label="Findings pages">
+      {% if findings.has_previous %}<a href="?kind={{ kind|urlencode }}&amp;outcome={{ outcome|urlencode }}&amp;page={{ findings.previous_page_number }}">Previous</a>{% endif %}
+      <span>Page {{ findings.number }} of {{ findings.paginator.num_pages }}</span>
+      {% if findings.has_next %}<a href="?kind={{ kind|urlencode }}&amp;outcome={{ outcome|urlencode }}&amp;page={{ findings.next_page_number }}">Next</a>{% endif %}
+    </nav>
+  {% endif %}
+</section>
+{% if can_publish and comparison.kind == "release" and not blocking and not unreviewed and not comparison.subject.approved %}
+<section class="card compact-actions" aria-labelledby="publish-title">
+  <div class="card-heading"><div><h2 id="publish-title">Publish this release</h2>
+   <p>{% if comparison.subject.public_demo %}Publication updates the public workbook feed.{% else %}Publication updates the workspace release. The public workbook keeps its approved demo snapshot.{% endif %}</p></div></div>
+  <form class="card-body form-fields" method="post" action="{% url 'publish' report.slug comparison.pk %}">
+    {% csrf_token %}
+    <label for="publication-notes">Release notes</label>
+    <textarea id="publication-notes" name="notes" rows="4" required maxlength="4000"></textarea>
+    <div><button class="button">Publish release</button></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

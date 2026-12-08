@@ -1,0 +1,47 @@
+{% extends "reports/base.html" %}
+{% block title %}Map a source file | HE Data Migration Workbench{% endblock %}
+{% block breadcrumb %}Map fields{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <a class="text-link" href="{% url 'imports' report.slug %}">All imports</a>
+  <h1>Preview and map fields</h1>
+  <p class="lede">{{ source.original_name }}</p>
+  <ol class="workflow" aria-label="Import progress"><li>1. Upload</li><li aria-current="step">2. Preview and map</li><li>3. Validate</li></ol>
+</div>
+<div class="stack">
+  <section class="card" aria-labelledby="preview-heading">
+    <div class="card-heading"><div><h2 id="preview-heading">Source preview</h2>{% if headers %}<p>Detected encoding {{ encoding }} · Up to five rows</p>{% endif %}</div></div>
+    {% if fatal_error %}<p class="card-body error-text" role="alert">{{ fatal_error }}</p>{% endif %}
+    {% if preview_error %}<p class="card-body error-text" role="alert">{{ preview_error }}</p>{% endif %}
+    {% if headers %}
+      <div class="table-scroll" role="region" tabindex="0" aria-labelledby="preview-heading">
+        <table>
+          <thead><tr>{% for header in headers %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
+          <tbody>{% for row in sample %}<tr>{% for value in row %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    {% endif %}
+  </section>
+
+  {% if form %}
+  <section class="card" aria-labelledby="map-heading">
+    <div class="card-heading"><div><h2 id="map-heading">Map source columns</h2><p>Confirm which headers supply the report fields.</p></div></div>
+    {% if profiles %}
+    <form class="card-body form-fields" method="get">
+      <label for="profile">Saved mapping profile</label>
+      <select id="profile" name="profile">
+        <option value="">Suggested from this file</option>
+        {% for profile in profiles %}<option value="{{ profile.pk }}" {% if request.GET.profile == profile.pk|stringformat:"s" %}selected{% endif %}>{{ profile.label }} · {{ profile.revision|slice:":8" }}</option>{% endfor %}
+      </select>
+      <div><button class="button secondary">Apply profile</button></div>
+    </form>
+    {% endif %}
+    <form class="card-body form-fields" method="post">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <div class="compact-actions"><button class="button">Queue validation</button></div>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

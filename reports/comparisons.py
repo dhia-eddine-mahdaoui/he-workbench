@@ -1,0 +1,121 @@
+from django.db import transaction
+
+from .imports import load_contract
+from .models import ComparisonRun, Finding, Observation
+
+PASS = ComparisonRun.Outcome.PASS
+REVIEW = ComparisonRun.Outcome.REVIEW
+BLOCKED = ComparisonRun.Outcome.BLOCKED
+REPORTED = Observation.Status.REPORTED
+
+
+def observation_rows(release):
+    return {
+        (row.academic_year, row.study_level): {"value": row.value, "status": row.observation_status}
+        for row in release.observations.all()
+    }
+
+
+def snapshot(row, release):
+    return (row | {"release_id": release.release_id}) if row is not None else None
+
+
+@transaction.atomic
+def reconcile(report, release, user, expected):
+    source_rows = observation_rows(release)
+    findings = []
+    for item in expected:
+        key = item["academic_year"], item["study_level"]
+        lookup_key = item["academic_year"], item.get("rebuilt_level") or item["study_level"]
+        row = source_rows.get(lookup_key)
+        actual = row["value"] if row and row["status"] == REPORTED else None
+        difference = actual - item["value"] if actual is not None else None
+        if row is None:
+            outcome, reason = BLOCKED, "The rebuilt lookup found no observation for the selected filter."
+        elif difference is None:
+            outcome, reason = BLOCKED, f"The rebuilt observation is {row['status']}."
+        elif abs(difference) > item["tolerance"]:
+            outcome, reason = BLOCKED, "The figure differs from the original workflow beyond the agreed tolerance."
+        else:
+            outcome, reason = PASS, "The value is within the agreed tolerance."
+        findings.append(Finding(
+            kind=Finding.Kind.METRIC, outcome=outcome, academic_year=key[0], study_level=key[1],
+            expected=item["value"], actual=actual, difference=difference,
+            source={
+                "baseline": {"release_id": release.release_id, "value": item["value"], "status": "original workflow"},
+                "subject": snapshot(row, release),
+                "rebuilt_level": lookup_key[1], "tolerance": item["tolerance"], "unit": "enrolments",
+            },
+            reason=reason,
+        ))
+    return record(report, ComparisonRun.Kind.MIGRATION, release, release, user, findings, expected)
+
+
+@transaction.atomic
+def compare_releases(report, baseline, candidate, user):
+    findings = []
+    old, new = observation_rows(baseline), observation_rows(candidate)
+    old_contract = load_contract(baseline.contract_revision)
+    new_contract = load_contract(candidate.contract_revision)
+    definition_changes = [
+        field for field in ("unit", "population", "key")
+        if getattr(old_contract, field) != getattr(new_contract, field)
+    ]
+    if definition_changes:
+        findings.append(Finding(
+            kind=Finding.Kind.DEFINITION, outcome=BLOCKED,
+            reason="The " + ", ".join(definition_changes) + " changed. Review the report definition before proceeding.",
+            source={
+                "baseline": {field: getattr(old_contract, field) for field in definition_changes},
+                "subject": {field: getattr(new_contract, field) for field in definition_changes},
+            },
+        ))
+
+    metric_keys = {(metric.academic_year, metric.study_level) for metric in report.metrics.all()}
+    for key in sorted(old.keys() | new.keys() | metric_keys):
+        previous, current = old.get(key), new.get(key)
+        is_metric = key in metric_keys
+        if previous == current and not is_metric:
+            continue
+        if previous is None:
+            kind, reason = Finding.Kind.ADDED, "Observation added in the candidate release."
+        elif current is None:
+            kind, reason = Finding.Kind.REMOVED, "Observation removed in the candidate release."
+        elif previous == current:
+            kind, reason = Finding.Kind.METRIC, "Observation matches the approved release."
+        else:
+            kind, reason = Finding.Kind.CHANGED, "Published value or observation status changed."
+        change_kind = kind
+        previous_value = previous["value"] if previous else None
+        current_value = current["value"] if current else None
+        comparable = (
+            not definition_changes and previous_value is not None and current_value is not None
+        )
+        outcome = REVIEW if kind != Finding.Kind.METRIC else PASS
+        if is_metric:
+            if definition_changes or current is None:
+                outcome, reason = BLOCKED, "The figure is missing from the candidate or its definition changed."
+            elif current["status"] != REPORTED:
+                outcome, reason = REVIEW, f"The figure is {current['status']} in the candidate release."
+            kind = Finding.Kind.METRIC
+        findings.append(Finding(
+            kind=kind, outcome=outcome, academic_year=key[0], study_level=key[1],
+            expected=previous_value, actual=current_value,
+            difference=current_value - previous_value if comparable else None,
+            source={"baseline": snapshot(previous, baseline), "subject": snapshot(current, candidate), "change_kind": change_kind},
+            reason=reason,
+        ))
+    return record(report, ComparisonRun.Kind.RELEASE, baseline, candidate, user, findings, [])
+
+
+def record(report, kind, baseline, subject, user, findings, expected):
+    outcomes = {finding.outcome for finding in findings}
+    result = BLOCKED if BLOCKED in outcomes else REVIEW if REVIEW in outcomes else PASS
+    comparison = ComparisonRun.objects.create(
+        report=report, kind=kind, baseline=baseline, subject=subject, created_by=user,
+        outcome=result, expected=expected, baseline_version=report.publication_version,
+    )
+    for finding in findings:
+        finding.comparison = comparison
+    Finding.objects.bulk_create(findings, batch_size=1000)
+    return comparison

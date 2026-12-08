@@ -24,6 +24,14 @@ def power_query(base_url, feed_path):
     )
 
 
+def folder_query():
+    template = QUERY_PATH.read_text(encoding="utf-8")
+    return template.replace(
+        "    BaseUrl = __BASE_URL__,\n    FeedPath = __FEED_PATH__,",
+        '    CsvPath = "C:\\WorkBench\\data.csv",',
+    ).replace("Web.Contents(BaseUrl, [RelativePath = FeedPath])", "File.Contents(CsvPath)")
+
+
 def release_rows(release):
     return list(csv.DictReader(io.StringIO(bytes(release.export_csv).decode("utf-8"), newline="")))
 
@@ -88,7 +96,7 @@ def add_report_sheet(workbook, report, release, metrics):
     add_row(1, {"A": report.title})
     add_row(2, {"A": "Loaded release", "B": ('INDEX(Enrolments[release_id],1)', release.release_id)})
     add_row(3, {"A": "In Excel Desktop, select Data > Refresh All."})
-    add_row(4, {"A": "Source: " + release.source_url})
+    add_row(4, {"A": "Source: " + (release.source_url or release.source_file_name)})
     add_row(6, {"A": "Academic year", "B": "Level of study", "C": "Observation status", "D": "Enrolments"})
     for number, metric in enumerate(metrics, 7):
         criteria = f"Enrolments[academic_year],A{number},Enrolments[study_level],B{number}"
@@ -104,7 +112,7 @@ def add_report_sheet(workbook, report, release, metrics):
             "C": (status, metric["status"]),
             "D": (amount, metric["value"] if metric["value"] is not None else ""),
         })
-    add_row(8 + len(metrics), {"A": "The all-levels figure is HESA’s separately published total."})
+    add_row(8 + len(metrics), {"A": "The all-levels figure is a separate observation in this release."})
 
     output = io.BytesIO()
     with ZipFile(io.BytesIO(workbook)) as original, ZipFile(output, "w", ZIP_DEFLATED) as patched:

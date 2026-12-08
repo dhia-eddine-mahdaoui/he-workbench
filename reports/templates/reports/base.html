@@ -1,0 +1,53 @@
+{% load static %}
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6fc">
+  <title>{% block title %}HE Data Migration Workbench{% endblock %}</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{% static 'reports/report.css' %}">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="{% url 'demo-report' %}">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>HE Data Migration <strong>Workbench</strong></span>
+      </a>
+      <nav class="side-nav" aria-label="Workbench">
+        <a href="{% url 'demo-report' %}" {% if request.resolver_match.url_name == 'demo-report' %}aria-current="page"{% endif %}><span class="nav-icon nav-grid" aria-hidden="true"></span>Overview</a>
+        {% if report and request.user.is_authenticated %}
+          <a href="{% url 'imports' report.slug %}" {% if section == "imports" %}aria-current="page"{% endif %}><span class="nav-icon nav-file" aria-hidden="true"></span>Imports</a>
+          <a href="{% url 'comparisons' report.slug %}" {% if section == "comparisons" %}aria-current="page"{% endif %}><span class="nav-icon nav-table" aria-hidden="true"></span>Comparisons</a>
+          <a href="{% url 'releases' report.slug %}" {% if section == "releases" %}aria-current="page"{% endif %}><span class="nav-icon nav-file" aria-hidden="true"></span>Releases</a>
+        {% endif %}
+        {% block navigation %}{% endblock %}
+      </nav>
+      <div class="sidebar-footer"><span class="demo-dot"></span> {{ report.organisation.name|default:"Public demo" }}</div>
+    </aside>
+
+    <div class="workspace">
+      <header class="toolbar">
+        <div class="shell toolbar-inner">
+          <div class="breadcrumb"><span>Workbench</span><span aria-hidden="true">/</span><strong>{% block breadcrumb %}Overview{% endblock %}</strong></div>
+          <div class="toolbar-actions">
+            {% block toolbar %}{% endblock %}
+            {% if request.user.is_authenticated %}
+              <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="toolbar-link">Sign out</button></form>
+            {% elif request.resolver_match.url_name != 'login' %}
+              <a class="toolbar-link" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in</a>
+            {% endif %}
+          </div>
+        </div>
+      </header>
+      <main class="shell main" id="main" tabindex="-1">
+        {% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{% extends "reports/base.html" %}
+{% block title %}Sign in | HE Data Migration Workbench{% endblock %}
+{% block breadcrumb %}Sign in{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>Sign in</h1><p class="lede">Use your workbench account to manage report imports and releases.</p></div>
+<section class="card" aria-labelledby="account-heading">
+  <div class="card-heading"><h2 id="account-heading">Workbench account</h2></div>
+  <form class="card-body form-fields" method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="compact-actions"><button class="button">Sign in</button></div>
+  </form>
+</section>
+{% endblock %}

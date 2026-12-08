@@ -1,0 +1,69 @@
+import logging
+import subprocess
+
+from django.contrib.auth.decorators import login_required
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_safe
+
+from .access import ANALYST, PUBLISHER, REVIEWER, workspace_report
+from .imports import source_contents
+from .packages import migration_package
+from .views import csv_response, public_release, release_manifest
+
+logger = logging.getLogger(__name__)
+
+
+def member_release(user, report_id, release_id=None):
+    report = workspace_report(user, report_id)
+    eligible = report.releases.filter(approved=True, withdrawn=False)
+    if release_id is None:
+        return get_object_or_404(eligible, pk=report.current_release_id)
+    return get_object_or_404(eligible, release_id=release_id)
+
+
+@login_required
+@never_cache
+@require_safe
+def member_csv(request, report_id, release_id=None):
+    release = member_release(request.user, report_id, release_id)
+    return csv_response(request, release, "private, no-store")
+
+
+@login_required
+@never_cache
+@require_safe
+def member_manifest(request, report_id, release_id):
+    return JsonResponse(release_manifest(member_release(request.user, report_id, release_id)))
+
+
+def package_response(release, workspace):
+    try:
+        return migration_package(release, workspace)
+    except (OSError, subprocess.SubprocessError):
+        logger.exception("Migration package generation failed for release %s", release.release_id)
+        return HttpResponse("Migration package generation is temporarily unavailable.", status=503)
+
+
+@login_required
+@never_cache
+@require_safe
+def member_package(request, report_id, release_id):
+    return package_response(member_release(request.user, report_id, release_id), True)
+
+
+@require_safe
+def public_package(request, report_id, release_id):
+    return package_response(public_release(report_id, release_id), False)
+
+
+@login_required
+@never_cache
+@require_safe
+def member_source(request, report_id, source_id):
+    report = workspace_report(request.user, report_id, (ANALYST, REVIEWER, PUBLISHER))
+    source = get_object_or_404(report.source_files, pk=source_id)
+    return HttpResponse(source_contents(source), content_type="application/octet-stream", headers={
+        "Content-Disposition": f'attachment; filename="source-{source.pk}.csv"',
+    })
