@@ -1,0 +1,14 @@
+{
+  "name": "he-data-migration-workbench",
+  "private": true,
+  "scripts": {
+    "build": "tailwindcss -i ./assets/report.css -o ./reports/static/reports/report.css --minify"
+  },
+  "dependencies": {
+    "@microsoft/connected-workbooks": "3.4.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.0",
+    "tailwindcss": "^4.1.0"
+  }
+}

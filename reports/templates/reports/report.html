@@ -1,0 +1,101 @@
+{% load static humanize %}
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#152a24">
+  <title>{{ report.title }} | HE Data Migration Workbench</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{% static 'reports/report.css' %}">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to report</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="{% url 'demo-report' %}">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>HE Data Migration <strong>Workbench</strong></span>
+      </a>
+      <span class="environment">Public demo</span>
+    </div>
+  </header>
+  <main class="shell main" id="main">
+    <section class="hero" aria-labelledby="report-title">
+      <div class="hero-copy">
+        <p class="eyebrow">HESA · Figure 3</p>
+        <h1 id="report-title">{{ report.title }}</h1>
+        <p class="lede">Refresh the report in Excel and check the results against HESA’s published enrolment counts.</p>
+        <div class="actions">
+          <a class="button" href="{% url 'workbook' report.slug %}">
+            Download Excel workbook
+          </a>
+          <a class="hero-link" href="{% url 'current-csv' report.slug %}">Download CSV</a>
+        </div>
+      </div>
+      <div class="release-panel">
+        <p class="release-status"><span aria-hidden="true"></span> Current approved release</p>
+        <p class="release-label">{{ release.label }}</p>
+        <p class="release-id">{{ release.release_id }}</p>
+        <div class="release-divider"></div>
+        <p class="release-detail"><strong>Coverage</strong> UK · 2020/21–2024/25</p>
+        <p class="release-detail"><strong>Data</strong> Published extract · {{ row_count }} rows</p>
+      </div>
+    </section>
+
+    <div class="detail-grid">
+      <section class="card checks" aria-labelledby="checks-title">
+        <div class="card-heading">
+          <h2 id="checks-title">Figures to verify</h2>
+          <p>Compare the Report sheet with these published counts.</p>
+        </div>
+        <table>
+          <thead><tr><th scope="col">Level of study</th><th scope="col">Year</th><th scope="col">Enrolments</th></tr></thead>
+          <tbody>
+          {% for metric in metrics %}
+            <tr>
+              <th scope="row">{{ metric.level }}</th><td>{{ metric.year }}</td>
+              <td>{% if metric.status == "Reported" %}{{ metric.value|intcomma }}{% else %}{{ metric.status }}{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+          {% if totals %}
+          <tfoot>
+          {% for metric in totals %}
+            <tr>
+              <th scope="row">Published total <small>{{ metric.level }}</small></th><td>{{ metric.year }}</td>
+              <td>{% if metric.status == "Reported" %}{{ metric.value|intcomma }}{% else %}{{ metric.status }}{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tfoot>
+          {% endif %}
+        </table>
+      </section>
+
+      <section class="card refresh" aria-labelledby="refresh-title">
+        <div class="card-heading">
+          <h2 id="refresh-title">Refresh in Excel Desktop</h2>
+        </div>
+        <ol role="list">
+          <li><span aria-hidden="true">1</span><div>Open the workbook. Enable external data connections if Excel prompts you.</div></li>
+          <li><span aria-hidden="true">2</span><div>Select <strong>Data → Refresh All</strong>. Choose Anonymous if Excel asks for credentials.</div></li>
+          <li><span aria-hidden="true">3</span><div>Check <strong>Loaded release</strong> and the figures on the Report sheet.</div></li>
+        </ol>
+        <a href="{% url 'query' report.slug %}">Download Power Query script</a>
+      </section>
+    </div>
+
+    <section class="card source" aria-labelledby="source-title">
+      <div>
+        <h2 id="source-title">Source and reproducibility</h2>
+        <p>Data from HESA (part of Jisc), <a href="{{ release.source_url }}">SB273 Figure 3</a>. The extract contains counts transcribed from HESA’s published figures. The all-levels total is taken directly from HESA.</p>
+      </div>
+      <ul role="list">
+        <li><a href="{% url 'workbook' report.slug %}?release={{ release.release_id|urlencode }}">Download pinned workbook</a></li>
+        <li><a href="{% url 'pinned-csv' report.slug release.release_id %}">Download pinned CSV</a></li>
+        <li><a href="{% url 'manifest' report.slug release.release_id %}">View release manifest</a></li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

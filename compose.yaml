@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: workbench
+      POSTGRES_USER: workbench
+      POSTGRES_PASSWORD: workbench
+    ports:
+      - "127.0.0.1:${WORKBENCH_DB_PORT:-55473}:5432"
+    volumes:
+      - workbench_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U workbench -d workbench"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+volumes:
+  workbench_db:
