@@ -43,7 +43,16 @@ class DatasetContract:
         return {key for key, field in self.fields.items() if not field.get("optional")}
 
 
-def load_contract(revision="enrolments-v1"):
+DEFAULT_CONTRACT = "enrolments-v1"
+PROVENANCE_FIELDS = ("source_url", "publication_id", "methodology_url")
+
+
+def available_contracts():
+    contracts = [load_contract(path.stem) for path in sorted(Path(__file__).with_name("contracts").glob("*.yaml"))]
+    return sorted(contracts, key=lambda contract: contract.revision != DEFAULT_CONTRACT)
+
+
+def load_contract(revision=DEFAULT_CONTRACT):
     if not re.fullmatch(r"[a-z0-9-]+", revision):
         raise ValidationFailure("Invalid contract revision.")
     path = Path(__file__).with_name("contracts") / f"{revision}.yaml"
@@ -165,7 +174,7 @@ def check_mapping(contract, headers, mapping):
 
 
 @transaction.atomic
-def queue_import(source, contract, mapping, profile, label, *, actor=None):
+def queue_import(source, contract, mapping, profile, label, *, actor=None, provenance=None):
     serialized = json.dumps(mapping, sort_keys=True)
     digest = sha256(serialized.encode()).hexdigest()
     revision, _ = MappingRevision.objects.get_or_create(
@@ -176,9 +185,18 @@ def queue_import(source, contract, mapping, profile, label, *, actor=None):
         MappingRevision.objects.filter(pk=revision.pk, label="").update(label=profile)
     job, _ = ImportJob.objects.get_or_create(
         source=source, mapping=revision, contract_revision=contract.revision,
-        defaults={"label": label, "submitted_by": actor},
+        defaults={"label": label, "submitted_by": actor, **(provenance or {})},
     )
     return job
+
+
+def source_references(job):
+    references = []
+    if job.publication_id:
+        references.append({"label": "Publication identifier", "identifier": job.publication_id})
+    if job.methodology_url:
+        references.append({"label": "Methodology", "url": job.methodology_url})
+    return references
 
 
 def convert_row(contract, mapping, columns, row_number):
@@ -272,12 +290,12 @@ def finish_job(job, observations=None, error=""):
         candidate = DatasetRelease.objects.create(
             report=source.report, release_id=release_id, label=job.label,
             source_file_name=source.original_name, source_file_sha256=source.sha256,
-            source_url=upstream.source_url if upstream else "",
+            source_url=upstream.source_url if upstream else active.source_url,
             source_notes=(
                 f"Normalized snapshot from {upstream.report.slug}/{upstream.release_id}."
                 if upstream else source.public_demo_label or "Uploaded analyst source."
             ),
-            source_references=upstream.source_references if upstream else [],
+            source_references=upstream.source_references if upstream else source_references(active),
             upstream_release=upstream,
             contract_revision=job.contract_revision, mapping_revision=job.mapping.revision,
             export_csv=data, export_sha256=sha256(data).hexdigest(), public_demo=bool(source.public_demo_label),

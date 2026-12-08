@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST, require_safe
@@ -38,8 +39,10 @@ def releases(request, report_id):
         approved=False, withdrawn=False, import_job__state=ImportJob.State.SUCCEEDED,
     ).order_by("-pk")[:30])
     current_runs = report.comparisons.filter(
-        kind=ComparisonRun.Kind.RELEASE, baseline_id=report.current_release_id,
         baseline_version=report.publication_version, subject__in=candidates,
+    ).filter(
+        Q(kind=ComparisonRun.Kind.RELEASE, baseline_id=report.current_release_id)
+        if report.current_release_id else Q(kind=ComparisonRun.Kind.MIGRATION),
     ).select_related("subject__upstream_release").order_by("-pk")
     latest = {}
     for run in current_runs:
@@ -69,7 +72,7 @@ def releases(request, report_id):
 @require_POST
 def publish_release(request, report_id, comparison_id):
     report = workspace_report(request.user, report_id, (PUBLISHER,))
-    get_object_or_404(report.comparisons, kind=ComparisonRun.Kind.RELEASE, pk=comparison_id)
+    get_object_or_404(report.comparisons, pk=comparison_id)
     form = PublicationForm(request.POST)
     if form.is_valid():
         try:

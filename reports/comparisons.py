@@ -30,12 +30,21 @@ def reconcile(report, release, user, expected):
         row = source_rows.get(lookup_key)
         actual = row["value"] if row and row["status"] == REPORTED else None
         difference = actual - item["value"] if actual is not None else None
-        if row is None:
+        redefined = lookup_key != key
+        equivalence = item.get("equivalence", "").strip() if redefined else ""
+        if redefined and not equivalence:
+            outcome, reason = BLOCKED, (
+                f"The rebuilt figure uses {lookup_key[1]} instead of {key[1]}. Matching totals do not show "
+                "matching definitions. Rebuild the original filter or record why the definitions are equivalent."
+            )
+        elif row is None:
             outcome, reason = BLOCKED, "The rebuilt lookup found no observation for the selected filter."
         elif difference is None:
             outcome, reason = BLOCKED, f"The rebuilt observation is {row['status']}."
         elif abs(difference) > item["tolerance"]:
             outcome, reason = BLOCKED, "The figure differs from the original workflow beyond the agreed tolerance."
+        elif equivalence:
+            outcome, reason = PASS, "The value is within the agreed tolerance under a recorded definition equivalence."
         else:
             outcome, reason = PASS, "The value is within the agreed tolerance."
         findings.append(Finding(
@@ -45,6 +54,7 @@ def reconcile(report, release, user, expected):
                 "baseline": {"release_id": release.release_id, "value": item["value"], "status": "original workflow"},
                 "subject": snapshot(row, release),
                 "rebuilt_level": lookup_key[1], "tolerance": item["tolerance"], "unit": "enrolments",
+                **({"equivalence": equivalence} if equivalence else {}),
                 **({"baseline_file": item["baseline_file"]} if "baseline_file" in item else {}),
             },
             reason=reason,

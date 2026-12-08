@@ -7,7 +7,9 @@ from django.core.management import call_command
 from django.urls import reverse
 
 from .comparisons import compare_releases, reconcile
-from .models import ComparisonRun, Finding, Membership, PublicationEvent, Report, ReviewDecision
+from .models import (
+    ComparisonRun, DatasetRelease, Finding, Membership, Observation, PublicationEvent, Report, ReviewDecision,
+)
 
 from .test_imports import SEED
 
@@ -46,6 +48,38 @@ def test_same_release_reconciliation_exposes_changed_filter(workspace):
     assert mismatch.baseline_id == mismatch.subject_id
     assert mismatch.outcome == ComparisonRun.Outcome.BLOCKED
     assert mismatch.findings.get().actual == 796_550
+
+
+def test_identical_totals_from_different_definitions_do_not_reconcile(client, workspace):
+    report, user = workspace
+    release = DatasetRelease.objects.create(
+        report=report, release_id="identical-totals", label="Identical totals", approved=True,
+        contract_revision="enrolments-v1", mapping_revision="fixture", export_csv=b"", export_sha256="",
+    )
+    Observation.objects.bulk_create(
+        Observation(
+            release=release, academic_year="2024/25", study_level=level, observation_status="reported", value=1_000,
+        )
+        for level in ("First degree", "Undergraduate")
+    )
+    expected = {
+        "academic_year": "2024/25", "study_level": "First degree",
+        "rebuilt_level": "Undergraduate", "value": 1_000, "tolerance": 0,
+    }
+    unexplained = reconcile(report, release, user, [expected]).findings.get()
+    assert (unexplained.outcome, unexplained.difference) == ("blocked", 0)
+    assert "Matching totals do not show matching definitions" in unexplained.reason
+    recorded = reconcile(report, release, user, [expected | {"equivalence": "Fixture has no other undergraduate."}])
+    assert recorded.outcome == ComparisonRun.Outcome.PASS
+    assert recorded.findings.get().source["equivalence"] == "Fixture has no other undergraduate."
+
+    metric = report.metrics.get(academic_year="2024/25", study_level="First degree")
+    response = client.post(reverse("reconcile", args=[report.slug, release.release_id]), {
+        f"value_{metric.pk}": 1_000, f"level_{metric.pk}": "Undergraduate", f"tolerance_{metric.pk}": 0,
+        "verified_release": "on",
+    })
+    assert response.status_code == 200
+    assert b"Explain why Undergraduate is equivalent to First degree" in response.content
 
 
 def test_blocked_then_publish_suppression_rollback_and_package(client, workspace):

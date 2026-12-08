@@ -85,3 +85,40 @@ def test_session_api_upload_and_private_status(client, analyst):
     assert client.get(result["Location"]).json()["state"] == "succeeded"
     client.logout()
     assert client.get(result["Location"]).status_code in (401, 403)
+
+
+def test_import_provenance_and_contract_reach_the_candidate_manifest(client, analyst):
+    preview = upload(client, analyst, VALID)
+    assert b"enrolments-uk-domiciled-demo-v1" in client.get(preview.url).content
+    job_status = client.post(preview.url, {
+        "academic_year": "Year", "study_level": "Level", "value": "Enrolments", "release_label": "Legacy export",
+        "contract": "enrolments-uk-domiciled-demo-v1", "source_url": "https://example.ac.uk/exports/enrolments.csv",
+        "publication_id": "LEGACY-42", "methodology_url": "https://example.ac.uk/methodology",
+    })
+    assert job_status.status_code == 302
+    call_command("work_imports", once=True)
+    candidate = ImportJob.objects.get().candidate
+    assert candidate.contract_revision == "enrolments-uk-domiciled-demo-v1"
+    assert candidate.source_url == "https://example.ac.uk/exports/enrolments.csv"
+    assert candidate.source_references == [
+        {"label": "Publication identifier", "identifier": "LEGACY-42"},
+        {"label": "Methodology", "url": "https://example.ac.uk/methodology"},
+    ]
+    assert b"LEGACY-42" in client.get(job_status.url).content
+
+
+def test_session_api_records_provenance_and_rejects_invalid_urls(client, analyst):
+    url = reverse("api-create-import", args=[analyst.slug])
+    invalid = client.post(url, {
+        "source_file": SimpleUploadedFile("api-source.csv", VALID, content_type="text/csv"),
+        "label": "API upload", "methodology_url": "not a url",
+    })
+    assert invalid.status_code == 400
+    result = client.post(url, {
+        "source_file": SimpleUploadedFile("api-source.csv", VALID, content_type="text/csv"),
+        "label": "API upload", "contract_revision": "enrolments-uk-domiciled-demo-v1",
+        "source_url": "https://example.ac.uk/export.csv", "publication_id": "LEGACY-42",
+    })
+    assert result.status_code == 202, result.content
+    assert result.json()["contract_revision"] == "enrolments-uk-domiciled-demo-v1"
+    assert result.json()["publication_id"] == "LEGACY-42"

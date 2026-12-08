@@ -141,12 +141,14 @@ def download_context(request, report_id):
         raise Http404("Release is missing.")
     release = public_release(report_id, selection)
     base_url = settings.PUBLIC_BASE_URL or request.build_absolute_uri("/").rstrip("/")
-    return release, power_query(base_url, feed_route(report_id, selection))
+    manifest_prefix, manifest_suffix = reverse("manifest", args=[report_id, "release-id"]).split("release-id")
+    manifest_url = base_url + manifest_prefix, manifest_suffix
+    return release, power_query(base_url, feed_route(report_id, selection)), manifest_url
 
 
 @require_safe
 def query_download(request, report_id):
-    _, query = download_context(request, report_id)
+    _, query, _ = download_context(request, report_id)
     return HttpResponse(query, content_type="text/plain; charset=utf-8", headers={
         "Content-Disposition": f'attachment; filename="{report_id}.m"',
         "Cache-Control": "private, no-store",
@@ -155,10 +157,12 @@ def query_download(request, report_id):
 
 @require_safe
 def workbook_download(request, report_id):
-    release, query = download_context(request, report_id)
+    release, query, manifest_url = download_context(request, report_id)
     rows = release_rows(release)
     try:
-        workbook = connected_workbook(query, release.report, release, rows, report_metrics(release.report, rows))
+        workbook = connected_workbook(
+            query, release.report, release, rows, report_metrics(release.report, rows), manifest_url,
+        )
     except (OSError, subprocess.SubprocessError):
         logger.exception("Workbook generation failed for release %s", release.release_id)
         return HttpResponse("Workbook generation is temporarily unavailable.", status=503)

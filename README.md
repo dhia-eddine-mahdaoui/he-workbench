@@ -21,7 +21,7 @@ Open [the report](http://127.0.0.1:8000/). If the default PostgreSQL port, 55473
 ## Verify the workbook in Excel Desktop
 
 1. While the app is running, download the current workbook and open it in Excel Desktop. If prompted, enable external connections and choose Anonymous authentication.
-2. Select **Data → Refresh All**. Wait for the Enrolments query to finish. On the **Report** sheet, confirm that **Loaded release** is `sb273-figure-3-extract-v1`.
+2. Select **Data → Refresh All**. Wait for the Enrolments query to finish. On the **Report** sheet, confirm that **Loaded release** is `sb273-figure-3-extract-v1`. **Source** shows the generated release's source only while that release is loaded. After a refresh to a different release, it points to that release's manifest.
 3. Compare the three exact lookups and the separately published total with the report and HESA sources below.
 4. Save, close, and reopen the workbook. Repeat the refresh and comparison. The **Data** sheet contains the single connected query table. Use the pinned workbook to refresh against the original release after the current feed changes.
 
@@ -47,15 +47,21 @@ Run the PostgreSQL-backed checks with `uv run pytest` after starting the databas
 
 In a second terminal run `uv run manage.py work_imports` to process queued jobs. Create a local administrator with `uv run manage.py createsuperuser` and sign in from the report. Ordinary accounts use reader, analyst, reviewer or publisher memberships per organisation. The superuser is intended for local setup and administration.
 
-1. Open **Imports**, upload a CSV, check its headers and sample rows, and map the required fields. The bundled published extract is a usable sample. Save a mapping profile if you want to apply it later.
+1. Open **Imports**, upload a CSV, check its headers and sample rows, choose the dataset contract, and map the required fields. Record the source URL, publication identifier and methodology reference. These are copied into the candidate release's manifest. The bundled published extract is a usable sample. Save a mapping profile if you want to apply it later.
 2. Queue validation and check the job. Row-level errors identify a source column. A corrected mapping creates a new job; resubmitting the same file and mapping returns the original job.
-3. In **Comparisons**, record the original workflow and reconcile values from the same release. Enter the values manually or download the release-specific baseline CSV template and upload the completed figures. A CSV comparison records the original file’s name and SHA-256. For an import candidate, use **Compare with current release** to inspect changes across releases.
+3. In **Comparisons**, record the original workflow and reconcile values from the same release. Enter the values manually or download the release-specific baseline CSV template and upload the completed figures. Reconciliation is blocked when a rebuilt figure uses a different level of study from the original, even if the totals match, unless you record why the two definitions are equivalent. A CSV comparison records the original file’s name and SHA-256. For an import candidate, use **Compare with current release** to inspect changes across releases.
 4. Review the findings, publish an eligible candidate with release notes, and use **Releases** to roll back with a reason. Wagtail manages release note revisions at `/cms/`. The publication event retains the exact approved revision.
 5. Download a migration package for an approved release. It includes the snapshot, folder-connected Excel workbook, query, manifest and mapping. Workspace packages also include recorded comparisons and the publication notes. The included readme describes the single folder path to change in Excel.
 
 Run `uv run manage.py queue_demo_releases` to queue the compatible, changed-definition, and suppression examples. Each is labelled synthetic. Only the original public extract and these explicitly seeded synthetic releases are eligible for the anonymous feeds. Uploaded sources and approved private releases stay within the organisation. Use the Releases page to download private CSVs and refresh them from an approved folder.
 
 Local sources are stored in `private-media/` outside static file serving. Set `WORKBENCH_PRIVATE_S3_BUCKET` and, where needed, `WORKBENCH_PRIVATE_S3_ENDPOINT` and `WORKBENCH_PRIVATE_S3_REGION` to use a private S3-compatible bucket. Use the runtime's AWS credential provider and share the storage configuration between the web app and worker.
+
+## Migrate a report's first release
+
+A report can start empty and take its first release from the original export. Run `uv run manage.py configure_report reports/data/wales-enrolments-report.yaml` to create one. Import the export, then choose **Reconcile with original report** and upload the figures from the legacy report. A first release can be published only after a reconciliation that passes for every configured figure. Later releases use the release comparison.
+
+`reports/test_real_data.py` runs this workflow on a real public export: [StatsWales dataset 4d24e840](https://stats.gov.wales/en-GB/4d24e840-4587-4054-bceb-3dc91da10ff9/start), HESA student record data at Welsh providers, filtered with the StatsWales API and published under the Open Government Licence v3.0. The expected figures come from Table 1 of Medr's separately published [Sta/Medr/01/2026 bulletin](https://www.medr.cymru/en/News/sta-medr-01-2026-students-in-higher-education-2024-25/). All seven match exactly. The test also confirms that a 20-enrolment transcription error is blocked and that a full-time-only export is held for review. The unfiltered 44 MB download exceeds the 5 MB upload limit, so analysts upload a filtered export.
 
 ## Identity and deployment
 
@@ -113,7 +119,7 @@ Use **Inspect Tableau metadata** in the report inventory to extract and save wor
 
 Optional AI mapping requires `WORKBENCH_MAPPING_AI_MODEL` and `WORKBENCH_MAPPING_AI_API_KEY` on the server. Clicking **Suggest mapping** sends the source headers and the requested approved definition to the model. It does not send rows or apply the result. Run `uv run manage.py evaluate_mapping` for the alias baseline, and add `--live` to compare model suggestions on the fixed synthetic cases.
 
-The authenticated API uses Django sessions and CSRF. Submit multipart `source_file`, `label`, and optional JSON `mapping` to `POST /api/v1/reports/{report}/imports`, then follow its status URL. Use `POST /api/v1/reports/{report}/comparisons` with `kind` and `release_id`. For a migration reconciliation, send `verified_release: true` and an `expected` array of `metric_id`, `value`, and optional `rebuilt_level` and `tolerance`. Release comparisons return findings for review. Submit `finding_id` and `reason` to `POST /api/v1/comparisons/{id}/decisions`, then `comparison_id` and `notes` to the report's `/publish` endpoint. Rollback takes `release_id`, `version`, and `reason`.
+The authenticated API uses Django sessions and CSRF. Submit multipart `source_file`, `label`, and optional JSON `mapping`, `contract_revision`, `source_url`, `publication_id` and `methodology_url` to `POST /api/v1/reports/{report}/imports`, then follow its status URL. Use `POST /api/v1/reports/{report}/comparisons` with `kind` and `release_id`. For a migration reconciliation, send `verified_release: true` and an `expected` array of `metric_id`, `value`, and optional `rebuilt_level`, `tolerance` and `equivalence`. A `rebuilt_level` that differs from the metric requires an `equivalence` reason. Release comparisons return findings for review. Submit `finding_id` and `reason` to `POST /api/v1/comparisons/{id}/decisions`, then `comparison_id` and `notes` to the report's `/publish` endpoint. Rollback takes `release_id`, `version`, and `reason`.
 
 ## Connect Claude Code or Codex
 

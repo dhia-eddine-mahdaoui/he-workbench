@@ -8,8 +8,8 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from .access import ANALYST, IMPORT_VIEWERS, PUBLISHER, workspace_report
 from .imports import (
-    MAX_ATTEMPTS, MAX_BYTES, ValidationFailure, check_mapping, default_mapping, load_contract,
-    preview_csv, queue_import, save_source, source_contents,
+    MAX_ATTEMPTS, MAX_BYTES, PROVENANCE_FIELDS, ValidationFailure, available_contracts, check_mapping,
+    default_mapping, load_contract, preview_csv, queue_import, save_source, source_contents,
 )
 from .models import ImportJob
 from .mapping_suggestions import DEFINITIONS, ai_enabled, suggest_mapping
@@ -34,7 +34,22 @@ class UploadForm(forms.Form):
         return upload
 
 
-class MappingForm(forms.Form):
+class ProvenanceForm(forms.Form):
+    source_url = forms.URLField(
+        label="Source URL", max_length=2000, required=False, assume_scheme="https",
+        help_text="Where the original export was published or downloaded.",
+    )
+    publication_id = forms.CharField(
+        label="Publication identifier", max_length=120, required=False,
+        help_text="Example: SB273 Figure 3, or the legacy report’s ID.",
+    )
+    methodology_url = forms.URLField(
+        label="Methodology reference", max_length=2000, required=False, assume_scheme="https",
+        help_text="Definitions, filters or quality notes that affect how the figures are read.",
+    )
+
+
+class MappingForm(ProvenanceForm):
     release_label = forms.CharField(max_length=120, help_text="Example: HE enrolments 2025/26")
     profile_name = forms.CharField(
         max_length=80, required=False, help_text="Save this mapping under this name for future files.",
@@ -49,7 +64,7 @@ class MappingForm(forms.Form):
                 label=FIELD_LABELS[field], choices=[("", "Choose a column"), *((header, header) for header in headers)],
                 required=field in contract.required_fields,
             )
-        self.order_fields([*contract.fields, "release_label", "profile_name"])
+        self.order_fields([*contract.fields, "release_label", "profile_name", *PROVENANCE_FIELDS])
 
     def clean(self):
         cleaned = super().clean()
@@ -97,7 +112,9 @@ def imports(request, report_id, new_import=False):
 def map_source(request, report_id, source_id):
     report = workspace_report(request.user, report_id, EDITORS)
     source = get_object_or_404(report.source_files, pk=source_id)
-    contract = load_contract()
+    contracts = available_contracts()
+    selected = request.POST.get("contract") or request.GET.get("contract")
+    contract = next((option for option in contracts if option.revision == selected), contracts[0])
     try:
         headers, encoding, sample, error = preview_csv(source_contents(source))
     except ValidationFailure as exc:
@@ -124,7 +141,9 @@ def map_source(request, report_id, source_id):
             else:
                 messages.info(request, "No unambiguous mapping was suggested.")
         initial.update(choices)
-        initial.update({name: request.POST.get(name, "") for name in ("release_label", "profile_name")})
+        initial.update({
+            name: request.POST.get(name, "") for name in ("release_label", "profile_name", *PROVENANCE_FIELDS)
+        })
     form = MappingForm(
         headers, contract, request.POST if request.method == "POST" and not action else None, initial=initial,
     )
@@ -132,13 +151,14 @@ def map_source(request, report_id, source_id):
         mapping = {name: form.cleaned_data[name] for name in contract.fields if form.cleaned_data.get(name)}
         job = queue_import(
             source, contract, mapping, form.cleaned_data["profile_name"], form.cleaned_data["release_label"],
-            actor=request.user,
+            actor=request.user, provenance={name: form.cleaned_data[name] for name in PROVENANCE_FIELDS},
         )
         return redirect("import-job", report.slug, job.pk)
     return render(request, "reports/map_source.html", {
         "report": report, "source": source, "headers": headers, "encoding": encoding.upper(),
         "sample": sample, "preview_error": error, "profiles": profiles, "form": form, "section": "imports",
         "suggestion": suggestion, "ai_enabled": ai_enabled(), "contract_fields": contract.fields,
+        "contract": contract, "contracts": contracts,
     })
 
 

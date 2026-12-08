@@ -13,14 +13,20 @@
   <div class="card-body">
     <dl class="release-facts">
       <div><dt>Submitted by</dt><dd>{{ job.submitted_by.get_username|default:"No user recorded" }}</dd></div>
+      <div><dt>Contract</dt><dd class="release-id">{{ job.contract_revision }}</dd></div>
+      {% if job.source_url %}<div><dt>Source URL</dt><dd><a href="{{ job.source_url }}">{{ job.source_url }}</a></dd></div>{% endif %}
+      {% if job.publication_id %}<div><dt>Publication identifier</dt><dd>{{ job.publication_id }}</dd></div>{% endif %}
+      {% if job.methodology_url %}<div><dt>Methodology</dt><dd><a href="{{ job.methodology_url }}">{{ job.methodology_url }}</a></dd></div>{% endif %}
       <div><dt>Mapping revision</dt><dd class="release-id">{{ job.mapping.revision|slice:":12" }}</dd></div>
       {% if job.mapping.accepted_by %}<div><dt>Mapping accepted by</dt><dd>{{ job.mapping.accepted_by.get_username }}</dd></div>{% endif %}
     </dl>
     {% if job.error %}<p class="error-text" role="alert">{{ job.error }}</p>{% endif %}
     {% if job.candidate %}<p>Candidate release <strong>{{ job.candidate.release_id }}</strong> contains {{ job.candidate.observations.count }} observations.</p>{% endif %}
     <div class="actions compact-actions">
-      {% if job.candidate and not job.candidate.approved %}
+      {% if job.candidate and not job.candidate.approved and report.current_release_id %}
         <form method="post" action="{% url 'compare-candidate' report.slug job.candidate.release_id %}">{% csrf_token %}<button class="button">Compare with current release</button></form>
+      {% elif job.candidate and not job.candidate.approved and can_edit %}
+        <a class="button" href="{% url 'reconcile' report.slug job.candidate.release_id %}">Reconcile with original report</a>
       {% endif %}
       {% if job.state == "queued" or job.state == "running" %}<a class="button secondary" href="{% url 'import-job' report.slug job.pk %}">Check status</a>{% endif %}
       {% if can_retry %}<form method="post" action="{% url 'retry-import' report.slug job.pk %}">{% csrf_token %}<button class="button">Retry validation</button></form>{% endif %}

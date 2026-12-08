@@ -15,7 +15,7 @@ from .comparisons import compare_releases, dependent_report_impacts, reconcile
 from .imports import ValidationFailure
 from .review_brief import ai_available
 from .review_summary import review_summary
-from .models import ComparisonRun, Finding, ReportInventory, ReviewDecision
+from .models import ComparisonRun, Finding, ImportJob, ReportInventory, ReviewDecision
 
 EDITORS = (ANALYST, REVIEWER, PUBLISHER)
 DECIDERS = (REVIEWER, PUBLISHER)
@@ -69,7 +69,9 @@ class BaselineForm(forms.Form):
         self.metrics = metrics
         field_order = []
         for metric in metrics:
-            value_key, level_key, tolerance_key = (f"{field}_{metric.pk}" for field in ("value", "level", "tolerance"))
+            value_key, level_key, tolerance_key, equivalence_key = (
+                f"{field}_{metric.pk}" for field in ("value", "level", "tolerance", "equivalence")
+            )
             label = f"{metric.study_level} · {metric.academic_year}"
             self.fields[value_key] = forms.IntegerField(
                 min_value=0, max_value=999_999_999_999, label=f"Original value for {label}",
@@ -81,8 +83,25 @@ class BaselineForm(forms.Form):
             self.fields[tolerance_key] = forms.IntegerField(
                 min_value=0, max_value=999_999_999_999, initial=0, label=f"Tolerance for {label}",
             )
-            field_order.extend((value_key, level_key, tolerance_key))
+            self.fields[equivalence_key] = forms.CharField(
+                max_length=2000, required=False, widget=forms.Textarea(attrs={"rows": 2}),
+                label=f"Definition equivalence for {label}",
+                help_text="Required only when the rebuilt level differs. "
+                "Explain why both definitions count the same population.",
+            )
+            field_order.extend((value_key, level_key, tolerance_key, equivalence_key))
         self.order_fields([*field_order, "verified_release"])
+
+    def clean(self):
+        cleaned = super().clean()
+        for metric in self.metrics:
+            level = cleaned.get(f"level_{metric.pk}")
+            if level and level != metric.study_level and not cleaned.get(f"equivalence_{metric.pk}", "").strip():
+                self.add_error(
+                    f"equivalence_{metric.pk}",
+                    f"Explain why {level} is equivalent to {metric.study_level}, or select {metric.study_level}.",
+                )
+        return cleaned
 
     def expected(self):
         return [{
@@ -90,7 +109,15 @@ class BaselineForm(forms.Form):
             "value": self.cleaned_data[f"value_{metric.pk}"],
             "rebuilt_level": self.cleaned_data[f"level_{metric.pk}"],
             "tolerance": self.cleaned_data[f"tolerance_{metric.pk}"],
+            "equivalence": self.cleaned_data[f"equivalence_{metric.pk}"].strip(),
         } for metric in self.metrics]
+
+
+def reconcilable(report):
+    """Approved releases, and imported candidates that can be checked before their first review."""
+    return report.releases.filter(withdrawn=False).filter(
+        Q(approved=True) | Q(import_job__state=ImportJob.State.SUCCEEDED),
+    )
 
 
 class BaselineUploadForm(forms.Form):
@@ -105,7 +132,7 @@ class BaselineUploadForm(forms.Form):
 @require_http_methods(["GET", "POST"])
 def reconcile_report(request, report_id, release_id):
     report = workspace_report(request.user, report_id, EDITORS)
-    release = get_object_or_404(report.releases, release_id=release_id, approved=True, withdrawn=False)
+    release = get_object_or_404(reconcilable(report), release_id=release_id)
     metrics = list(report.metrics.all())
     if request.method == "GET" and request.GET.get("template") == "csv":
         return HttpResponse(baseline_template(release.release_id, metrics), content_type="text/csv; charset=utf-8", headers={

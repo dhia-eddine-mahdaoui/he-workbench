@@ -29,6 +29,8 @@
           <a class="button secondary" href="{% url 'comparison' report.slug item.run.pk %}">{% if item.review.state == "blocked" or item.review.state == "source_unavailable" %}View blockers{% elif item.review.state == "ready" and can_publish %}Open publish review{% else %}Open comparison{% endif %}<span class="sr-only"> for {{ item.candidate.label }}</span></a>
         {% elif can_compare and report.current_release_id %}
           <form method="post" action="{% url 'compare-candidate' report.slug item.candidate.release_id %}">{% csrf_token %}<button class="button secondary">Compare candidate<span class="sr-only"> {{ item.candidate.label }}</span></button></form>
+        {% elif can_compare %}
+          <a class="button secondary" href="{% url 'reconcile' report.slug item.candidate.release_id %}">Reconcile with original report<span class="sr-only"> for {{ item.candidate.label }}</span></a>
         {% endif %}
       </li>
       {% endfor %}

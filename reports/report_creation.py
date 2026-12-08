@@ -11,6 +11,26 @@ class ReportCreationError(ValueError):
 
 
 @transaction.atomic
+def create_empty_report(slug, title, organisation, definitions, *, owner=None, filters=None, source=None):
+    keys = [(item["academic_year"], item["study_level"]) for item in definitions]
+    if not keys or len(set(keys)) != len(keys):
+        raise ReportCreationError("Configure at least one distinct metric.")
+    report, created = Report.objects.get_or_create(slug=slug, defaults={"organisation": organisation, "title": title})
+    if not created:
+        raise ReportCreationError("A report already uses this URL. Choose a different name.")
+    MetricDefinition.objects.bulk_create([
+        MetricDefinition(report=report, position=position, **fields)
+        for position, fields in enumerate(definitions, 1)
+    ])
+    ReportInventory.objects.create(
+        report=report, owner=owner or organisation.name, source=source or "Original report export",
+        refresh_process="Import the original export and reconcile it before the first publication.",
+        filters=filters or "Exact published rows from the configured metrics.",
+    )
+    return report
+
+
+@transaction.atomic
 def create_report_from_release(source, slug, title, organisation, definitions, *, owner=None, filters=None):
     source = DatasetRelease.objects.select_for_update().filter(pk=source.pk, approved=True, withdrawn=False).first()
     if source is None:

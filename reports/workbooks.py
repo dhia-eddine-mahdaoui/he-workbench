@@ -32,6 +32,18 @@ def folder_query():
     ).replace("Web.Contents(BaseUrl, [RelativePath = FeedPath])", "File.Contents(CsvPath)")
 
 
+def excel_text(value):
+    # Excel caps each string literal in a formula at 255 characters.
+    chunks = [value[start:start + 255] for start in range(0, len(value), 255)] or [""]
+    return "&".join('"' + chunk.replace('"', '""') + '"' for chunk in chunks)
+
+
+def source_label(release):
+    label = release.source_url or release.source_file_name
+    identifiers = [ref["identifier"] for ref in release.source_references if ref.get("identifier")]
+    return " · ".join([label, *identifiers])
+
+
 def release_rows(release):
     return list(csv.DictReader(io.StringIO(bytes(release.export_csv).decode("utf-8"), newline="")))
 
@@ -51,7 +63,7 @@ def report_metrics(report, rows):
     return metrics
 
 
-def connected_workbook(query, report, release, rows, metrics):
+def connected_workbook(query, report, release, rows, metrics, manifest_url=None):
     grid = [list(rows[0])]
     for row in rows:
         value = int(row["value"]) if row["value"] != "" else ""
@@ -63,10 +75,10 @@ def connected_workbook(query, report, release, rows, metrics):
         input=json.dumps({"queryMashup": query, "rows": grid}).encode(),
         capture_output=True, check=True, timeout=15, cwd=settings.BASE_DIR,
     )
-    return add_report_sheet(result.stdout, report, release, metrics)
+    return add_report_sheet(result.stdout, report, release, metrics, manifest_url)
 
 
-def add_report_sheet(workbook, report, release, metrics):
+def add_report_sheet(workbook, report, release, metrics, manifest_url=None):
     def sheet_element(name):
         return f"{{{SHEET_NS}}}{name}"
 
@@ -96,7 +108,23 @@ def add_report_sheet(workbook, report, release, metrics):
     add_row(1, {"A": report.title})
     add_row(2, {"A": "Loaded release", "B": ('INDEX(Enrolments[release_id],1)', release.release_id)})
     add_row(3, {"A": "In Excel Desktop, select Data > Refresh All."})
-    add_row(4, {"A": "Source: " + (release.source_url or release.source_file_name)})
+    # Provenance is fixed when the workbook is generated, so it is shown only while the
+    # refreshed data still comes from that release.
+    generated = excel_text(release.release_id)
+    source = source_label(release)
+    add_row(4, {"A": "Source", "B": (
+        f'IF(B2={generated},{excel_text(source)},"Not recorded for "&B2&". Check its manifest.")', source,
+    )})
+    if manifest_url:
+        prefix, suffix = manifest_url
+        add_row(5, {"A": "Release manifest", "B": (
+            f"{excel_text(prefix)}&B2&{excel_text(suffix)}", prefix + release.release_id + suffix,
+        )})
+    else:
+        add_row(5, {"A": "Release manifest", "B": (
+            f'IF(B2={generated},"manifest.json in this package","Download the manifest for "&B2&" from the workbench.")',
+            "manifest.json in this package",
+        )})
     add_row(6, {"A": "Academic year", "B": "Level of study", "C": "Observation status", "D": "Enrolments"})
     for number, metric in enumerate(metrics, 7):
         criteria = f"Enrolments[academic_year],A{number},Enrolments[study_level],B{number}"

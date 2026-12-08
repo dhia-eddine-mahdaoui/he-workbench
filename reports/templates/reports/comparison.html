@@ -45,6 +45,7 @@
               <summary>{% if finding.decision %}Reviewed{% else %}{{ finding.get_outcome_display }}{% endif %}</summary>
               <p>{{ finding.reason }}</p>
               {% if finding.source.rebuilt_level %}<p>Rebuilt filter {{ finding.source.rebuilt_level }} · tolerance {{ finding.source.tolerance }}</p>{% endif %}
+              {% if finding.source.equivalence %}<p>Recorded definition equivalence: {{ finding.source.equivalence }}</p>{% endif %}
               {% if finding.source.baseline %}<p>Baseline source {% if finding.source.baseline.release_id %}{{ finding.source.baseline.release_id }} ({{ finding.source.baseline.status }}){% else %}{{ finding.source.baseline }}{% endif %}</p>{% endif %}
               {% if finding.source.baseline_file %}<p>Baseline CSV: {{ finding.source.baseline_file.filename }} · SHA-256 <span class="release-id">{{ finding.source.baseline_file.sha256 }}</span></p>{% endif %}
               {% if finding.source.subject %}<p>Subject source {% if finding.source.subject.release_id %}{{ finding.source.subject.release_id }} ({{ finding.source.subject.status }}){% else %}{{ finding.source.subject }}{% endif %}</p>{% endif %}

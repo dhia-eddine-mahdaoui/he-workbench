@@ -90,3 +90,7 @@ def test_download_embeds_refreshable_query_and_exact_figures(client, seeded, pin
     formulas = load_workbook(io.BytesIO(response.content))["Report"]
     assert "Enrolments[release_id]" in formulas["B2"].value
     assert "Enrolments[value]" in formulas["D7"].value
+    assert formulas["B4"].value.startswith(f'=IF(B2="{RELEASE}",')
+    assert "&B2&" in formulas["B5"].value
+    assert book["Report"]["B4"].value.startswith("https://www.hesa.ac.uk/")
+    assert book["Report"]["B5"].value.endswith(f"/releases/{RELEASE}/manifest.json")

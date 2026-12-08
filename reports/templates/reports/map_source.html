@@ -26,8 +26,17 @@
   {% if form %}
   <section class="card" aria-labelledby="map-heading">
     <div class="card-heading"><div><h2 id="map-heading">Map source columns</h2><p>Confirm which headers supply the report fields.</p></div></div>
+    <form class="card-body form-fields" method="get">
+      <label for="contract">Dataset contract</label>
+      <select id="contract" name="contract">
+        {% for option in contracts %}<option value="{{ option.revision }}" {% if option.revision == contract.revision %}selected{% endif %}>{{ option.revision }}</option>{% endfor %}
+      </select>
+      <div class="helptext">Population: {{ contract.population }} · Unit: {{ contract.unit }}</div>
+      <div><button class="button secondary">Use contract</button></div>
+    </form>
     {% if profiles %}
     <form class="card-body form-fields" method="get">
+      <input type="hidden" name="contract" value="{{ contract.revision }}">
       <label for="profile">Saved mapping profile</label>
       <select id="profile" name="profile">
         <option value="">Suggested from this file</option>
@@ -38,6 +47,7 @@
     {% endif %}
     <form class="card-body form-fields" method="post">
       {% csrf_token %}
+      <input type="hidden" name="contract" value="{{ contract.revision }}">
       {{ form.non_field_errors }}
       {% if ai_enabled %}<p class="muted">Suggestions send only source headers and the approved field definition to the configured model.</p>{% endif %}
       {% if suggestion %}<p class="notice" role="status">Suggested column for {{ suggestion.field }}: <strong>{{ suggestion.header }}</strong>. {{ suggestion.definition }} Select the suggested column yourself if it matches.</p>{% endif %}

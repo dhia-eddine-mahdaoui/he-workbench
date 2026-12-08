@@ -3,7 +3,7 @@ from hashlib import sha256
 from django.db import transaction
 
 from .exports import export_csv
-from .models import ComparisonRun, DatasetRelease, Membership, PublicationEvent, ReleaseNote, Report
+from .models import ComparisonRun, DatasetRelease, Finding, Membership, PublicationEvent, ReleaseNote, Report
 
 
 class PublicationConflict(ValueError):
@@ -47,11 +47,21 @@ def publication_event(report, release, revision, actor, reason, action, comparis
 @transaction.atomic
 def publish(report, comparison_id, actor, note_text):
     report = lock_report(report, actor)
-    comparison = report.comparisons.filter(pk=comparison_id, kind=ComparisonRun.Kind.RELEASE).first()
-    if (
-        comparison is None or comparison.baseline_id != report.current_release_id
-        or comparison.baseline_version != report.publication_version
-    ):
+    comparison = report.comparisons.filter(pk=comparison_id).first()
+    if comparison and comparison.kind == ComparisonRun.Kind.MIGRATION:
+        # A report's first release has nothing to compare against, so it is approved from a
+        # reconciliation of every configured figure against the original workflow.
+        if report.current_release_id is not None or comparison.baseline_id != comparison.subject_id:
+            raise PublicationConflict("Compare the candidate with the current release before publication.")
+        reconciled = {
+            (row.academic_year, row.study_level) for row in comparison.findings.filter(kind=Finding.Kind.METRIC)
+        }
+        configured = {(metric.academic_year, metric.study_level) for metric in report.metrics.all()}
+        if not configured or reconciled != configured:
+            raise PublicationConflict("Reconcile every configured figure before the first publication.")
+    elif comparison is None or comparison.baseline_id != report.current_release_id:
+        raise PublicationConflict("The current release changed. Compare again before publication.")
+    if comparison.baseline_version != report.publication_version:
         raise PublicationConflict("The current release changed. Compare again before publication.")
     release = report.releases.select_for_update().filter(pk=comparison.subject_id).exclude(import_job__isnull=True).first()
     if release is None or release.approved or release.withdrawn:

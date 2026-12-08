@@ -1,0 +1,27 @@
+slug: wales-he-enrolments
+organisation: wales-statistics-trial
+organisation_name: Welsh HE statistics trial
+title: Enrolments at Welsh HE providers by level of study
+owner: Medr statistics (Sta/Medr/01/2026)
+source: StatsWales dataset 4d24e840-4587-4054-bceb-3dc91da10ff9
+filters: >-
+  Enrolments; all providers; all countries of permanent address; all sexes; all modes; all enrolments
+  (not only entrants). Medr Table 1 publishes the same totals from the HESA standard registration population.
+metrics:
+  - academic_year: "2024/25"
+    study_level: All levels
+    is_published_total: true
+  - academic_year: "2024/25"
+    study_level: Undergraduate
+  - academic_year: "2024/25"
+    study_level: Postgraduate
+  - academic_year: "2023/24"
+    study_level: All levels
+    is_published_total: true
+  - academic_year: "2023/24"
+    study_level: Undergraduate
+  - academic_year: "2023/24"
+    study_level: Postgraduate
+  - academic_year: "2016/17"
+    study_level: All levels
+    is_published_total: true

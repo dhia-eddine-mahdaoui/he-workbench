@@ -1,0 +1,29 @@
+revision: enrolments-wales-providers-v1
+unit: enrolments
+population: Enrolments in the HESA standard registration population at Welsh HE providers, rounded to the nearest 5
+key: [academic_year, study_level]
+fields:
+  academic_year:
+    type: academic_year
+    aliases: [Year, Academic year]
+  study_level:
+    type: category
+    aliases: [Level, Level of study]
+    categories:
+      - All levels
+      - Undergraduate
+      - First degree
+      - Other undergraduate
+      - Postgraduate
+      - Postgraduate taught
+      - Postgraduate research
+  value:
+    type: count
+    aliases: [Enrolments, Number, Data values]
+    missing:
+      suppressed: ["[c]", "[x]"]
+      unavailable: ["", "[z]"]
+  observation_status:
+    type: status
+    optional: true
+    aliases: [Status, Observation status]

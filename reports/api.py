@@ -11,12 +11,12 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .access import ANALYST, PUBLISHER, REVIEWER, workspace_report
-from .comparison_views import BaselineForm, ReviewForm
+from .comparison_views import BaselineForm, ReviewForm, reconcilable
 from .comparisons import compare_releases, reconcile
-from .import_views import UploadForm
+from .import_views import ProvenanceForm, UploadForm
 from .imports import (
-    MAX_BYTES, ValidationFailure, check_mapping, csv_rows, default_mapping, load_contract,
-    queue_import, save_source,
+    DEFAULT_CONTRACT, MAX_BYTES, PROVENANCE_FIELDS, ValidationFailure, check_mapping, csv_rows,
+    default_mapping, load_contract, queue_import, save_source,
 )
 from .models import ComparisonRun, ImportJob, ReviewDecision
 from .publication import PublicationConflict, publish, rollback
@@ -50,6 +50,7 @@ def import_record(job):
         "error": job.error, "candidate_release": job.candidate.release_id if job.candidate else None,
         "source_sha256": job.source.sha256, "contract_revision": job.contract_revision,
         "mapping_revision": job.mapping.revision,
+        **{name: getattr(job, name) for name in PROVENANCE_FIELDS},
         "submitted_by": job.submitted_by.get_username() if job.submitted_by else None,
     }
 
@@ -73,7 +74,10 @@ def create_import(request, report_id):
     upload = form.cleaned_data["source_file"]
     contents = upload.read(MAX_BYTES + 1)
     headers, _, _ = csv_rows(contents)
-    contract = load_contract()
+    contract = load_contract(request.data.get("contract_revision") or DEFAULT_CONTRACT)
+    provenance = ProvenanceForm(request.data)
+    if not provenance.is_valid():
+        raise ValidationError(provenance.errors)
     mapping = {field: header for field, header in default_mapping(contract, headers).items() if header}
     if request.data.get("mapping"):
         try:
@@ -84,7 +88,7 @@ def create_import(request, report_id):
             raise ValidationError({"mapping": "Send a JSON object of field and header names."})
     check_mapping(contract, headers, mapping)
     source = save_source(report, upload.name, contents)
-    job = queue_import(source, contract, mapping, "", label, actor=request.user)
+    job = queue_import(source, contract, mapping, "", label, actor=request.user, provenance=provenance.cleaned_data)
     return Response(
         import_record(job), status=202,
         headers={"Location": reverse("api-import", args=[job.pk]), "Cache-Control": "private, no-store"},
@@ -114,7 +118,7 @@ def create_comparison(request, report_id):
         )
         run = compare_releases(report, baseline, candidate, request.user)
     elif kind == ComparisonRun.Kind.MIGRATION:
-        release = get_object_or_404(report.releases, release_id=release_id, approved=True, withdrawn=False)
+        release = get_object_or_404(reconcilable(report), release_id=release_id)
         levels = list(release.observations.order_by().values_list("study_level", flat=True).distinct())
         metrics = list(report.metrics.all())
         original = request.data.get("expected")
@@ -128,6 +132,7 @@ def create_comparison(request, report_id):
                 f"value_{metric.pk}": item.get("value"),
                 f"level_{metric.pk}": item.get("rebuilt_level") or metric.study_level,
                 f"tolerance_{metric.pk}": item.get("tolerance", 0),
+                f"equivalence_{metric.pk}": item.get("equivalence", ""),
             })
         form = BaselineForm(metrics, levels, form_data)
         if not form.is_valid():
