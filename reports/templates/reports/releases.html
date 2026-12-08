@@ -8,14 +8,14 @@
     <div class="card-heading"><div><h2 id="approved-title">Approved releases</h2><p>Current workspace release {{ report.current_release.label|default:"None" }}{% if report.public_current_release and report.public_current_release_id != report.current_release_id %} · Public demo {{ report.public_current_release.label }}{% endif %}</p></div></div>
     {% if approved %}
     <div class="table-scroll" tabindex="0" role="region" aria-labelledby="approved-title">
-      <table><thead><tr><th scope="col">Release</th><th scope="col">Visibility</th><th scope="col">Downloads</th>{% if can_publish %}<th scope="col">Restore</th>{% endif %}</tr></thead><tbody>
+      <table><thead><tr><th scope="col">Release</th><th scope="col">Visibility</th><th scope="col">Downloads</th>{% if can_publish %}<th scope="col">Release actions</th>{% endif %}</tr></thead><tbody>
       {% for release in approved %}
         <tr>
           <th scope="row">{{ release.label }}{% if report.current_release_id == release.pk %} · Current{% endif %}</th>
-          <td>{% if release.public_demo %}Public demo{% else %}Workspace only{% endif %}</td>
-          <td><a href="{% url 'member-pinned-csv' report.slug release.release_id %}">CSV</a> · <a href="{% url 'member-package' report.slug release.release_id %}">Migration package</a></td>
+          <td>{% if release.withdrawn %}Withdrawn{% elif release.public_demo %}Public demo{% else %}Workspace only{% endif %}</td>
+          <td>{% if not release.withdrawn %}<a href="{% url 'member-pinned-csv' report.slug release.release_id %}">CSV</a> · <a href="{% url 'member-package' report.slug release.release_id %}">Migration package</a>{% else %}Unavailable{% endif %}</td>
           {% if can_publish %}<td>
-          {% if report.current_release_id != release.pk %}
+          {% if report.current_release_id != release.pk and not release.withdrawn %}
             <details><summary>Roll back to this release</summary>
               <form class="form-fields compact-actions" method="post" action="{% url 'rollback' report.slug release.release_id %}">
                 {% csrf_token %}
@@ -25,6 +25,17 @@
                 <div><button class="button secondary">Roll back</button></div>
               </form>
             </details>
+            {% if report.public_current_release_id != release.pk %}
+            <details><summary>Withdraw this release</summary>
+              <form class="form-fields compact-actions" method="post" action="{% url 'withdraw' report.slug release.release_id %}">
+                {% csrf_token %}
+                <label for="withdraw-{{ release.pk }}">Withdrawal reason</label>
+                <input id="withdraw-{{ release.pk }}" name="reason" required maxlength="2000">
+                <input type="hidden" name="version" value="{{ report.publication_version }}">
+                <div><button class="button secondary">Withdraw release</button></div>
+              </form>
+            </details>
+            {% endif %}
           {% endif %}
           </td>{% endif %}
         </tr>

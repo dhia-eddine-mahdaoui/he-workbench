@@ -1,0 +1,11 @@
+slug: uk-first-degree-enrolments
+organisation: public-demo
+title: UK first-degree enrolments
+source_report: he-student-enrolments
+source_release: sb273-figure-3-extract-v1
+filters: First-degree enrolments for the two years available in the published extract.
+metrics:
+  - academic_year: "2024/25"
+    study_level: First degree
+  - academic_year: "2023/24"
+    study_level: First degree

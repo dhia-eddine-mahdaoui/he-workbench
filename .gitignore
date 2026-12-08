@@ -4,6 +4,8 @@ __pycache__/
 .pytest_cache/
 *.py[cod]
 .env
+.env.production
 /staticfiles/
 /private-media/
 /output/
+*.dump

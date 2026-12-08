@@ -134,6 +134,8 @@
   .page-heading .lede { max-width: 68ch; }
   .stack { display: grid; gap: 20px; }
   .form-fields { display: grid; gap: 13px; }
+  .field-row { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
+  .field-row > div { flex: 1 1 280px; }
   .form-fields p { display: grid; gap: 5px; }
   .form-fields label, .form-label { display: block; font-weight: 650; font-size: .9rem; }
   .form-fields input:not([type="checkbox"]), .form-fields select, .form-fields textarea { width: 100%; max-width: 40rem; border: 1px solid #adb9d3; border-radius: var(--control); background: white; padding: 8px 11px; min-height: 42px; color: var(--ink); }

@@ -64,6 +64,9 @@
 <section class="card compact-actions" aria-labelledby="publish-title">
   <div class="card-heading"><div><h2 id="publish-title">Publish this release</h2>
    <p>{% if comparison.subject.public_demo %}Publication updates the public workbook feed.{% else %}Publication updates the workspace release. The public workbook keeps its approved demo snapshot.{% endif %}</p></div></div>
+  {% if dependent_reports %}
+    <div class="card-body"><h3>Reports using this source</h3><ul>{% for dependent in dependent_reports %}<li><a href="{% url 'comparisons' dependent.slug %}">{{ dependent.title }}</a></li>{% endfor %}</ul><p class="muted">Each report has its own release approval.</p></div>
+  {% endif %}
   <form class="card-body form-fields" method="post" action="{% url 'publish' report.slug comparison.pk %}">
     {% csrf_token %}
     <label for="publication-notes">Release notes</label>

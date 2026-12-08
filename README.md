@@ -56,3 +56,59 @@ In a second terminal run `uv run manage.py work_imports` to process queued jobs.
 Run `uv run manage.py queue_demo_releases` to queue the compatible, changed-definition, and suppression examples. Each is labelled synthetic. Only the original public extract and these explicitly seeded synthetic releases are eligible for the anonymous feeds. Uploaded sources and approved private releases stay within the organisation. Use the Releases page to download private CSVs and refresh them from an approved folder.
 
 Local sources are stored in `private-media/` outside static file serving. Set `WORKBENCH_PRIVATE_S3_BUCKET` and, where needed, `WORKBENCH_PRIVATE_S3_ENDPOINT` and `WORKBENCH_PRIVATE_S3_REGION` to use a private S3-compatible bucket. Use the runtime's AWS credential provider and share the storage configuration between the web app and worker.
+
+## Identity and deployment
+
+Use `uv run manage.py grant_workbench_access USER public-demo ROLE` to assign an existing Django account. A reader can retrieve approved workspace snapshots and comparison history. Analysts can upload and reconcile, reviewers can accept findings, and publishers can publish and roll back.
+
+For local Keycloak, set `WORKBENCH_KEYCLOAK_ADMIN_PASSWORD` and run `docker compose -f compose.keycloak.yaml up -d`. In the [local admin console](http://127.0.0.1:8082), create an account in the `workbench` realm, set its password, and copy the user ID. Configure Django before starting the server:
+
+```sh
+export WORKBENCH_OIDC_ISSUER=http://127.0.0.1:8082/realms/workbench
+export WORKBENCH_OIDC_CLIENT_SECRET=workbench-local-oidc
+export WORKBENCH_OIDC_CALLBACK_URL=http://127.0.0.1:8000/accounts/institution/callback/
+uv run manage.py grant_workbench_access USER public-demo analyst --oidc-subject KEYCLOAK_USER_ID
+```
+
+For deployment, configure a reachable domain and private, managed PostgreSQL and S3-compatible storage. Place the following variables in a private `.env.production` on the server. Configure the storage provider's runtime credentials separately.
+
+```
+WORKBENCH_DEBUG=0
+WORKBENCH_DOMAIN=workbench.example.org
+WORKBENCH_ALLOWED_HOSTS=workbench.example.org
+WORKBENCH_PUBLIC_BASE_URL=https://workbench.example.org
+WORKBENCH_SECRET_KEY=<random deployment secret>
+WORKBENCH_DB_HOST=<managed PostgreSQL hostname>
+WORKBENCH_DB_PORT=5432
+WORKBENCH_DB_NAME=workbench
+WORKBENCH_DB_USER=<database role>
+WORKBENCH_DB_PASSWORD=<database password>
+WORKBENCH_DB_SSLMODE=require
+WORKBENCH_PRIVATE_S3_BUCKET=<private bucket>
+```
+
+```sh
+docker compose -f compose.production.yaml build
+docker compose -f compose.production.yaml run --rm web python manage.py migrate
+docker compose -f compose.production.yaml run --rm web python manage.py seed_workbench
+docker compose -f compose.production.yaml up -d
+```
+
+Use your managed database's backup schedule and restore into a fresh database. Review the configured bucket's object backup and retention separately. For local PostgreSQL, a backup and restore drill uses a fresh target database:
+
+```sh
+docker compose exec -T db pg_dump -U workbench -Fc workbench > workbench.dump
+docker compose exec -T db createdb -U workbench workbench_restore
+docker compose exec -T db pg_restore -U workbench --exit-on-error -d workbench_restore < workbench.dump
+WORKBENCH_DB_NAME=workbench_restore uv run manage.py check --database default
+```
+
+Confirm a restored report has the expected release IDs and export hashes. Restore the private source objects under their original storage keys before retrying an import. Monitor `/healthz/` for liveness and `/readyz/` for database readiness.
+
+## Reuse across reports
+
+Create a second report from the approved snapshot using `uv run manage.py configure_report reports/data/first-degree-report.yaml`. Its metric filters and starting snapshot come from the YAML definition. A dependent report can take a new approved source snapshot with `uv run manage.py queue_shared_release REPORT SOURCE_RELEASE` and run its own review and publication. The publisher sees same-organisation dependent reports on the source comparison screen.
+
+Use **Inspect Tableau metadata** in the report inventory to review workbook labels, exposed connections and calculated fields. The extractor handles uncompressed `.twb` metadata and does not attempt to convert calculated fields. For Power BI Desktop, use the same portable Power Query script. A native Power BI Desktop template and refresh check still require Power BI Desktop.
+
+Optional AI mapping requires `WORKBENCH_MAPPING_AI_MODEL` and `WORKBENCH_MAPPING_AI_API_KEY` on the server. Clicking **Suggest mapping** sends the source headers and the requested approved definition to the model. It does not send rows or apply the result. Run `uv run manage.py evaluate_mapping` for the alias baseline, and add `--live` to compare model suggestions on the fixed synthetic cases.

@@ -38,7 +38,17 @@
     {% endif %}
     <form class="card-body form-fields" method="post">
       {% csrf_token %}
-      {{ form.as_p }}
+      {{ form.non_field_errors }}
+      {% if ai_enabled %}<p class="muted">Suggestions send only source headers and the approved field definition to the configured model.</p>{% endif %}
+      {% if suggestion %}<p class="notice" role="status">Suggested column for {{ suggestion.field }}: <strong>{{ suggestion.header }}</strong>. {{ suggestion.definition }} Select the suggested column yourself if it matches.</p>{% endif %}
+      {% for field in form %}
+        <div class="field-row">
+          <div>{{ field.label_tag }}{{ field.errors }}{{ field }}{% if field.help_text %}<div class="helptext" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>{% endif %}</div>
+          {% if ai_enabled and not field.value and field.name in contract_fields %}
+            <button class="button secondary" name="suggestion_field" value="{{ field.name }}" formnovalidate>Suggest mapping</button>
+          {% endif %}
+        </div>
+      {% endfor %}
       <div class="compact-actions"><button class="button">Queue validation</button></div>
     </form>
   </section>

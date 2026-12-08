@@ -1,0 +1,27 @@
+{% extends "reports/base.html" %}
+{% block title %}Tableau inventory | HE Data Migration Workbench{% endblock %}
+{% block breadcrumb %}Tableau inventory{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>Inspect a Tableau workbook</h1><p class="lede">Review worksheet names, field definitions, and connection types before entering the report inventory.</p></div>
+<div class="stack">
+  <section class="card" aria-labelledby="input-heading">
+    <div class="card-heading"><h2 id="input-heading">Workbook definition</h2></div>
+    <form class="card-body form-fields" method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}
+      <div><button class="button">Extract metadata</button></div>
+    </form>
+  </section>
+  {% if result %}
+  <section class="card" aria-labelledby="sheet-heading"><div class="card-heading"><h2 id="sheet-heading">Worksheets and sources</h2></div><div class="card-body">
+    <p>Worksheets: {{ result.worksheets|join:", "|default:"None found" }}</p>
+    <ul>{% for item in result.datasources %}<li>{{ item.name }} · {{ item.connections|join:", "|default:"Unknown connection type" }}</li>{% endfor %}</ul>
+  </div></section>
+  <section class="card" aria-labelledby="field-heading">
+    <div class="card-heading"><h2 id="field-heading">Fields to review</h2></div>
+    <div class="table-scroll" role="region" tabindex="0" aria-labelledby="field-heading"><table>
+      <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Review</th></tr></thead>
+      <tbody>{% for item in result.fields %}<tr><th scope="row">{{ item.name }}</th><td>{{ item.type }}</td><td>{% if item.calculated %}Calculated field requires manual review{% else %}Confirm source mapping{% endif %}</td></tr>{% empty %}<tr><td colspan="3">No field definitions found.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

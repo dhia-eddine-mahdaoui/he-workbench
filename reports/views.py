@@ -82,7 +82,7 @@ def current_csv(request, report_id):
 
 @require_safe
 def pinned_csv(request, report_id, release_id):
-    return csv_response(request, public_release(report_id, release_id), "public, max-age=86400, immutable")
+    return csv_response(request, public_release(report_id, release_id), "public, no-cache, immutable")
 
 
 @api_view(["GET", "HEAD"])

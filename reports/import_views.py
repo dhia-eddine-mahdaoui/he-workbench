@@ -1,3 +1,4 @@
+import requests
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -11,6 +12,7 @@ from .imports import (
     preview_csv, queue_import, save_source, source_contents,
 )
 from .models import ImportJob
+from .mapping_suggestions import DEFINITIONS, ai_enabled, suggest_mapping
 
 EDITORS = (ANALYST, PUBLISHER)
 VIEWERS = (ANALYST, REVIEWER, PUBLISHER)
@@ -104,16 +106,33 @@ def map_source(request, report_id, source_id):
     initial = default_mapping(contract, headers)
     if profile:
         initial.update({field: name for field, name in profile.fields.items() if name in headers})
+    action = request.POST.get("suggestion_field")
+    suggestion = None
+    if action in contract.fields and ai_enabled() and not request.POST.get(action):
+        choices = {name: request.POST.get(name, "") for name in contract.fields}
+        available = [header for header in headers if header not in choices.values()]
+        try:
+            suggested_header = suggest_mapping(contract, action, available)
+        except (ValueError, requests.RequestException):
+            messages.error(request, "The mapping service is temporarily unavailable.")
+        else:
+            if suggested_header:
+                suggestion = {"field": FIELD_LABELS[action], "header": suggested_header, "definition": DEFINITIONS[action]}
+            else:
+                messages.info(request, "No unambiguous mapping was suggested.")
+        initial.update(choices)
+        initial.update({name: request.POST.get(name, "") for name in ("release_label", "profile_name")})
     form = MappingForm(
-        headers, contract, request.POST if request.method == "POST" else None, initial=initial,
+        headers, contract, request.POST if request.method == "POST" and not action else None, initial=initial,
     )
-    if request.method == "POST" and form.is_valid():
+    if request.method == "POST" and not action and form.is_valid():
         mapping = {name: form.cleaned_data[name] for name in contract.fields if form.cleaned_data.get(name)}
         job = queue_import(source, contract, mapping, form.cleaned_data["profile_name"], form.cleaned_data["release_label"])
         return redirect("import-job", report.slug, job.pk)
     return render(request, "reports/map_source.html", {
         "report": report, "source": source, "headers": headers, "encoding": encoding.upper(),
         "sample": sample, "preview_error": error, "profiles": profiles, "form": form, "section": "imports",
+        "suggestion": suggestion, "ai_enabled": ai_enabled(), "contract_fields": contract.fields,
     })
 
 

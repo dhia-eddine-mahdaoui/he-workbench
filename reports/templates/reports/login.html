@@ -9,7 +9,10 @@
     {% csrf_token %}
     {{ form.as_p }}
     <input type="hidden" name="next" value="{{ next }}">
-    <div class="compact-actions"><button class="button">Sign in</button></div>
+    <div class="actions compact-actions">
+      <button class="button">Sign in</button>
+      {% if oidc_enabled %}<a class="button secondary" href="{% url 'institutional-login' %}?next={{ next|urlencode }}">Sign in with your institution</a>{% endif %}
+    </div>
   </form>
 </section>
 {% endblock %}

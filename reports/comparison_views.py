@@ -136,7 +136,7 @@ def comparison_detail(request, report_id, comparison_id):
         "outcomes": ComparisonRun.Outcome.choices,
         "can_review": has_role(request.user, report, DECIDERS),
         "can_publish": has_role(request.user, report, (PUBLISHER,)),
-        "review_form": ReviewForm(),
+        "dependent_reports": report.dependent_reports.filter(organisation=report.organisation).order_by("title"),
         "blocking": comparison.findings.filter(outcome=ComparisonRun.Outcome.BLOCKED).exists(),
         "unreviewed": comparison.findings.filter(outcome=ComparisonRun.Outcome.REVIEW, decision__isnull=True).exists(),
     })

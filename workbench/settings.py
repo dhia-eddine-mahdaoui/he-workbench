@@ -51,6 +51,7 @@ DATABASES = {
         "PASSWORD": os.environ.get("WORKBENCH_DB_PASSWORD", "workbench"),
         "HOST": os.environ.get("WORKBENCH_DB_HOST", "127.0.0.1"),
         "PORT": os.environ.get("WORKBENCH_DB_PORT", "55473"),
+        "OPTIONS": {"sslmode": os.environ.get("WORKBENCH_DB_SSLMODE", "prefer")},
     }
 }
 TEMPLATES = [{
@@ -101,3 +102,30 @@ else:
             "OPTIONS": {"location": PRIVATE_FILE_ROOT, "file_permissions_mode": 0o600, "directory_permissions_mode": 0o700},
         },
     }
+
+OIDC_ISSUER = os.environ.get("WORKBENCH_OIDC_ISSUER", "").rstrip("/")
+OIDC_CLIENT_ID = os.environ.get("WORKBENCH_OIDC_CLIENT_ID", "he-workbench")
+OIDC_CLIENT_SECRET = os.environ.get("WORKBENCH_OIDC_CLIENT_SECRET", "")
+OIDC_CALLBACK_URL = os.environ.get("WORKBENCH_OIDC_CALLBACK_URL", "")
+OIDC_ENABLED = bool(OIDC_ISSUER and OIDC_CLIENT_SECRET and OIDC_CALLBACK_URL)
+
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
+    SECURE_REDIRECT_EXEMPT = [r"^healthz/$", r"^readyz/$"]
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 31536000
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+    STORAGES["staticfiles"] = {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"}
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"workbench": {"format": "{asctime} {levelname} {name} {message}", "style": "{"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "workbench"}},
+    "loggers": {"reports": {"handlers": ["console"], "level": "INFO", "propagate": False}},
+}
+
+MAPPING_AI_MODEL = os.environ.get("WORKBENCH_MAPPING_AI_MODEL", "")
+MAPPING_AI_API_KEY = os.environ.get("WORKBENCH_MAPPING_AI_API_KEY", "")

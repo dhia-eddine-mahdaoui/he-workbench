@@ -8,7 +8,7 @@ from django.views.decorators.http import require_POST, require_safe
 from .access import PUBLISHER, workspace_report
 from .comparison_views import has_role
 from .models import ComparisonRun
-from .publication import PublicationConflict, publish, rollback
+from .publication import PublicationConflict, publish, rollback, withdraw
 
 
 class PublicationForm(forms.Form):
@@ -30,7 +30,7 @@ def releases(request, report_id):
     return render(request, "reports/releases.html", {
         "report": report, "section": "releases",
         "can_publish": has_role(request.user, report, (PUBLISHER,)),
-        "approved": report.releases.filter(approved=True, withdrawn=False).order_by("-pk"),
+        "approved": report.releases.filter(approved=True).order_by("-pk"),
         "events": report.publication_events.select_related("release", "prior", "actor").order_by("-version")[:30],
         "queue": report.comparisons.filter(
             kind=ComparisonRun.Kind.RELEASE, baseline_id=report.current_release_id,
@@ -76,3 +76,23 @@ def rollback_release(request, report_id, release_id):
     return render(request, "reports/conflict.html", {
         "report": report, "error": "Enter a rollback reason of up to 2,000 characters.",
     }, status=400)
+
+
+@login_required
+@never_cache
+@require_POST
+def withdraw_release(request, report_id, release_id):
+    report = workspace_report(request.user, report_id, (PUBLISHER,))
+    form = RollbackForm(request.POST)
+    if not form.is_valid():
+        return render(request, "reports/conflict.html", {
+            "report": report, "error": "Enter a withdrawal reason of up to 2,000 characters.",
+        }, status=400)
+    try:
+        event = withdraw(
+            report, release_id, form.cleaned_data["version"], request.user, form.cleaned_data["reason"],
+        )
+    except PublicationConflict as exc:
+        return render(request, "reports/conflict.html", {"report": report, "error": str(exc)}, status=409)
+    messages.success(request, f"{event.release.label} withdrawn.")
+    return redirect("releases", report.slug)

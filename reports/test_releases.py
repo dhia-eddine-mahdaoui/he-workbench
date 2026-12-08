@@ -86,6 +86,12 @@ def test_blocked_then_publish_suppression_rollback_and_package(client, workspace
     assert client.get(csv_url).content == bytes(old.export_csv)
     assert client.get(reverse("pinned-csv", args=[report.slug, candidate.release_id])).status_code == 200
 
+    withdrawn = client.post(reverse("withdraw", args=[report.slug, candidate.release_id]), {
+        "version": 2, "reason": "Withdraw this completed fixture.",
+    })
+    assert withdrawn.status_code == 302
+    assert client.get(reverse("pinned-csv", args=[report.slug, candidate.release_id])).status_code == 404
+
 
 def test_workspace_download_and_sources_reject_other_org(client, workspace, django_user_model):
     report, _ = workspace
@@ -95,3 +101,67 @@ def test_workspace_download_and_sources_reject_other_org(client, workspace, djan
     assert client.get(reverse("member-current-csv", args=[report.slug])).status_code == 404
     assert client.get(reverse("member-source", args=[report.slug, source.pk])).status_code == 404
     assert client.get(reverse("member-package", args=[report.slug, SEED])).status_code == 404
+
+
+def test_configured_second_report_uses_approved_source_and_is_tenant_scoped(client, workspace, django_user_model):
+    from pathlib import Path
+
+    from .models import Organisation
+
+    source_report, _ = workspace
+    config = Path(__file__).with_name("data") / "first-degree-report.yaml"
+    call_command("configure_report", config, stdout=io.StringIO())
+    report = Report.objects.get(slug="uk-first-degree-enrolments")
+    assert report.data_source_report == source_report
+    assert report.current_release.release_id == SEED
+    assert report.metrics.count() == 2
+    assert client.get(reverse("workspace")).status_code == 200
+    assert client.get(reverse("member-current-csv", args=[report.slug])).content == bytes(report.current_release.export_csv)
+    other = Organisation.objects.create(slug="other-campus", name="Other campus")
+    reader = django_user_model.objects.create_user(username="other-reader")
+    Membership.objects.create(organisation=other, user=reader, role="reader")
+    client.force_login(reader)
+    assert report.title.encode() not in client.get(reverse("workspace")).content
+    assert client.get(reverse("member-current-csv", args=[report.slug])).status_code == 404
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_publishers_cannot_overwrite_each_other(django_user_model, settings, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from django.db import close_old_connections
+
+    from .publication import PublicationConflict, publish
+
+    settings.STORAGES = settings.STORAGES | {
+        "private": {"BACKEND": "django.core.files.storage.FileSystemStorage", "OPTIONS": {"location": tmp_path}},
+    }
+    call_command("seed_workbench", stdout=io.StringIO())
+    call_command("queue_demo_releases", stdout=io.StringIO())
+    for _ in range(3):
+        call_command("work_imports", once=True)
+    report = Report.objects.get()
+    contenders = []
+    for index, suffix in enumerate(("compatible", "suppression")):
+        user = django_user_model.objects.create_user(username=f"publisher-{index}")
+        Membership.objects.create(user=user, organisation=report.organisation, role="publisher")
+        run = compare_releases(report, report.current_release, report.releases.get(label__endswith=suffix), user)
+        accept_changes(run, user)
+        contenders.append((run.pk, user))
+
+    barrier = Barrier(2)
+
+    def attempt(contender):
+        try:
+            barrier.wait(timeout=10)
+            publish(report, contender[0], contender[1], "Approve synthetic fixture.")
+        except PublicationConflict:
+            return False
+        finally:
+            close_old_connections()
+        return True
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(attempt, contenders)) == [False, True]
+    assert report.publication_events.count() == 1

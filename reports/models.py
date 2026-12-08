@@ -19,6 +19,9 @@ class Report(models.Model):
         "DatasetRelease", on_delete=models.PROTECT, null=True, related_name="+",
     )
     publication_version = models.PositiveBigIntegerField(default=0)
+    data_source_report = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="dependent_reports",
+    )
     current_release = models.ForeignKey(
         "DatasetRelease", on_delete=models.PROTECT, null=True, related_name="+",
     )
@@ -225,6 +228,7 @@ class PublicationEvent(models.Model):
     class Action(models.TextChoices):
         PUBLISH = "publish", "Published"
         ROLLBACK = "rollback", "Rolled back"
+        WITHDRAW = "withdraw", "Withdrawn"
 
     report = models.ForeignKey(Report, on_delete=models.PROTECT, related_name="publication_events")
     action = models.CharField(max_length=10, choices=Action.choices)
@@ -239,3 +243,12 @@ class PublicationEvent(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["report", "version"], name="unique_publication_version")]
+
+
+class InstitutionalIdentity(models.Model):
+    issuer = models.URLField()
+    subject = models.CharField(max_length=255)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["issuer", "subject"], name="unique_institutional_identity")]

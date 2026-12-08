@@ -1,0 +1,23 @@
+{
+  "realm": "workbench",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "clients": [
+    {
+      "clientId": "he-workbench",
+      "name": "HE Data Migration Workbench",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "workbench-local-oidc",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://127.0.0.1:8000/accounts/institution/callback/",
+        "http://127.0.0.1:8011/accounts/institution/callback/"
+      ],
+      "attributes": {"pkce.code.challenge.method": "S256"}
+    }
+  ]
+}

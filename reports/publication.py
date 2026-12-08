@@ -91,3 +91,31 @@ def rollback(report, release_id, expected_version, actor, reason):
         note, _ = ReleaseNote.objects.get_or_create(release=release, defaults={"text": release.source_notes})
         revision = note.save_revision(user=actor)
     return publication_event(report, release, revision, actor, reason, PublicationEvent.Action.ROLLBACK)
+
+
+@transaction.atomic
+def withdraw(report, release_id, expected_version, actor, reason):
+    report = lock_report(report, actor)
+    if report.publication_version != expected_version:
+        raise PublicationConflict("The release history changed. Reload it before withdrawing.")
+    release = report.releases.select_for_update().filter(
+        release_id=release_id, approved=True, withdrawn=False,
+    ).first()
+    if release is None or release.pk in (report.current_release_id, report.public_current_release_id):
+        raise PublicationConflict("Restore an eligible snapshot before withdrawing an active release.")
+    original = release.publication_events.filter(action=PublicationEvent.Action.PUBLISH).first()
+    if original:
+        revision = original.note_revision
+    else:
+        note, _ = ReleaseNote.objects.get_or_create(release=release, defaults={"text": release.source_notes})
+        revision = note.save_revision(user=actor)
+    event = PublicationEvent.objects.create(
+        report=report, action=PublicationEvent.Action.WITHDRAW, prior_id=report.current_release_id,
+        release=release, note_revision=revision, actor=actor, reason=reason,
+        version=report.publication_version + 1,
+    )
+    release.withdrawn = True
+    release.save(update_fields=["withdrawn"])
+    report.publication_version = event.version
+    report.save(update_fields=["publication_version"])
+    return event

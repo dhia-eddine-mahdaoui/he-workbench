@@ -1,0 +1,17 @@
+{% extends "reports/base.html" %}
+{% block title %}Workspace reports | HE Data Migration Workbench{% endblock %}
+{% block breadcrumb %}Workspace reports{% endblock %}
+{% block content %}
+<div class="page-heading"><h1>Workspace reports</h1><p class="lede">Open a report to view its approved releases and migration history.</p></div>
+<section class="card" aria-labelledby="workspace-reports">
+  <div class="card-heading"><h2 id="workspace-reports">Reports you can access</h2></div>
+  {% if reports %}
+  <div class="table-scroll" tabindex="0" role="region" aria-labelledby="workspace-reports"><table>
+    <thead><tr><th scope="col">Report</th><th scope="col">Organisation</th><th scope="col">Current release</th><th scope="col">History</th></tr></thead>
+    <tbody>{% for item in reports %}<tr>
+      <th scope="row"><a href="{% url 'releases' item.slug %}">{{ item.title }}</a></th><td>{{ item.organisation.name }}</td><td>{{ item.current_release.label|default:"None" }}</td><td><a href="{% url 'comparisons' item.slug %}">Comparisons<span class="sr-only"> for {{ item.title }}</span></a></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="card-body muted">Your account has no assigned reports.</p>{% endif %}
+</section>
+{% endblock %}

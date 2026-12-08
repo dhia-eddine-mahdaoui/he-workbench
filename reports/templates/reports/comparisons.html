@@ -8,7 +8,7 @@
 </div>
 <div class="stack">
   <section class="card" aria-labelledby="inventory-heading">
-    <div class="card-heading"><div><h2 id="inventory-heading">Report inventory</h2><p>Record how the original report is run and who owns it.</p></div>
+    <div class="card-heading"><div><h2 id="inventory-heading">Report inventory</h2><p>Record how the original report is run and who owns it. {% if editable %}<a href="{% url 'tableau-inventory' report.slug %}">Inspect Tableau metadata</a>{% endif %}</p></div>
       {% if editable and report.current_release.approved %}<a class="button" href="{% url 'reconcile' report.slug report.current_release.release_id %}">Reconcile current release</a>{% endif %}
     </div>
     {% if editable %}

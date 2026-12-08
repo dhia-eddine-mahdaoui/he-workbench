@@ -1,0 +1,10 @@
+.git
+.venv
+node_modules
+__pycache__
+.pytest_cache
+.env*
+private-media
+output
+staticfiles
+*.dump
