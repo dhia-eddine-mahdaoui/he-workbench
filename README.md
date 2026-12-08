@@ -7,6 +7,7 @@
 ![Django 5.2](https://img.shields.io/badge/django-5.2-092E20)
 ![PostgreSQL 17](https://img.shields.io/badge/postgresql-17-4169E1)
 ![MCP](https://img.shields.io/badge/MCP-Claude%20Code%20%C2%B7%20Codex-6b4fbb)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 After moving a higher education report to a new platform, how do you know you can still trust its figures? The workbench imports the original export, reconciles it against separately published numbers, blocks publication when they disagree, and keeps a record of who approved what.
 
@@ -214,6 +215,10 @@ Confirm a restored report has the expected release IDs and export hashes. Restor
 ## Security
 
 The defaults are for local development: debug mode, a throwaway Django key, the `workbench` database password and a local Keycloak client secret. Replace all of them before exposing the app, as described under **Identity and deployment**. See [SECURITY.md](SECURITY.md).
+
+## License
+
+The code is released under the [MIT License](LICENSE). The bundled data files are not covered by it: they keep the licences listed below.
 
 ## Data credits
 
