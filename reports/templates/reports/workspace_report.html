@@ -1,0 +1,23 @@
+{% extends "reports/base.html" %}
+{% block title %}{{ report.title }} | HE Data Migration Workbench{% endblock %}
+{% block breadcrumb %}Workspace reports{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <a class="text-link" href="{% url 'workspace' %}">All workspace reports</a>
+  <h1>{{ report.title }}</h1>
+  <p class="lede">Current release {{ report.current_release.label|default:"None" }}</p>
+</header>
+<div class="stack workspace-actions">
+  {% if can_view_imports %}
+  <section class="card">
+    <div class="card-heading"><div><h2>Imports</h2><p>Upload a CSV, map its fields, or check a validation job.</p></div><a class="button secondary" href="{% url 'imports' report.slug %}">View imports</a></div>
+  </section>
+  {% endif %}
+  <section class="card">
+    <div class="card-heading"><div><h2>Comparisons</h2><p>Reconcile the original report and review candidate changes.</p></div><a class="button secondary" href="{% url 'comparisons' report.slug %}">View comparisons</a></div>
+  </section>
+  <section class="card">
+    <div class="card-heading"><div><h2>Releases</h2><p>Download approved snapshots or check publication history.</p></div><a class="button secondary" href="{% url 'releases' report.slug %}">View releases</a></div>
+  </section>
+</div>
+{% endblock %}

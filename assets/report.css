@@ -35,7 +35,13 @@
   .brand-mark i { background: #fff; width: 3px; height: 8px; border-radius: 2px; }
   .brand-mark i:nth-child(2) { height: 13px; opacity: .86; }
   .brand-mark i:nth-child(3) { height: 18px; opacity: .72; }
+  .sidebar-menu { display: flex; flex: 1; flex-direction: column; min-height: 0; }
   .side-nav { display: grid; gap: 8px; margin-top: 39px; }
+  .menu-toggle.button { display: none; }
+  .report-navigation { display: grid; gap: 3px; margin-top: 6px; padding-block-start: 10px; border-top: 1px solid var(--line); }
+  .report-navigation a { padding-inline-start: 18px; }
+  .report-navigation .report-navigation-title { font-weight: 700; overflow-wrap: anywhere; }
+  .workspace-actions .card-heading { flex-wrap: wrap; align-items: center; }
   .side-nav a { min-height: 44px; display: flex; align-items: center; gap: 11px; padding: 8px 11px; border-radius: var(--control); color: #33485d; font-size: .9rem; font-weight: 550; }
   .side-nav a:hover { color: var(--blue-dark); background: #ecf0f5; }
   .side-nav a[aria-current] { position: relative; color: var(--ink); font-weight: 700; }
@@ -52,9 +58,6 @@
   .toolbar-inner { min-height: 54px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .breadcrumb { display: flex; align-items: center; gap: 11px; font-size: .875rem; color: var(--muted); }
   .breadcrumb strong { color: var(--ink); font-weight: 660; }
-  .toolbar-actions { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
-  .toolbar-link { color: var(--blue-dark); font-size: .875rem; font-weight: 670; text-align: right; }
-  .toolbar-link:hover { text-decoration: underline; }
   .main { padding-block: 22px 34px; }
   .skip { position: fixed; z-index: 4; inset: 12px auto auto 12px; transform: translateY(-150%); border-radius: var(--control); background: var(--white); padding: 12px; }
   .skip:focus { transform: none; }
@@ -64,9 +67,7 @@
   .dashboard-tabs { display: flex; flex-wrap: wrap; gap: 8px 34px; border-bottom: 1px solid var(--line); }
   .dashboard-tabs a { display: inline-block; position: relative; padding: 10px 1px; color: var(--ink); font-size: 1rem; line-height: 1.3; }
   .dashboard-tabs a:hover { color: var(--blue-dark); }
-  .report-dashboard:not(:has(#figures:target, #downloads:target)) .overview-tab,
-  .report-dashboard:has(#figures:target) .verification-tab,
-  .report-dashboard:has(#downloads:target) .downloads-tab { font-weight: 690; box-shadow: inset 0 -3px var(--axis); }
+  .dashboard-tabs a[aria-current="page"] { font-weight: 690; box-shadow: inset 0 -3px var(--axis); }
   .dashboard-panels { display: grid; grid-template-columns: minmax(0,1.7fr) minmax(0,1fr); gap: 19px; align-items: start; margin-top: 22px; }
   .card.dashboard-panel { padding: clamp(23px, 2.1vw, 34px); border: 0; box-shadow: none; }
   .dashboard-panel h2 { font-size: clamp(1.34rem, 1.8vw, 1.65rem); line-height: 1.22; letter-spacing: -.024em; font-weight: 700; }
@@ -199,9 +200,14 @@
   @media (max-width: 760px) {
     .app-shell { grid-template-columns: minmax(0,1fr); }
     .sidebar { min-height: auto; position: static; border-right: 0; padding: 12px 15px 7px; border-bottom: 1px solid var(--line); }
-    .side-nav { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 9px; }
-    .side-nav a { min-height: 36px; padding: 5px 8px; gap: 6px; font-size: .82rem; }
-    .sidebar-footer { margin-top: 0; padding: 5px 8px; }
+    .sidebar-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .menu-toggle.button:not([hidden]) { display: inline-flex; }
+    .sidebar[data-menu-open="false"] .sidebar-menu { display: none; }
+    .side-nav { gap: 2px; margin-top: 12px; padding-inline: 4px; }
+    .side-nav a { min-height: 44px; }
+    .sidebar-footer { margin-top: 6px; padding: 0 15px; }
+    .sidebar-footer a, .sidebar-footer button { display: inline-flex; min-height: 44px; align-items: center; }
+    .sidebar-footer:empty { display: none; }
     .dashboard-panels { grid-template-columns: minmax(0,1fr); }
     .dashboard-heading { padding-top: 0; }
     .dashboard-heading h1 { margin-bottom: 12px; }

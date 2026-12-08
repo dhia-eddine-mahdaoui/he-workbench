@@ -1,0 +1,10 @@
+{% if report %}
+  <div class="report-navigation">
+    <a class="report-navigation-title" href="{% url 'workspace-report' report.slug %}"{% if section == "report" %} aria-current="page"{% endif %}>{{ report.title }}</a>
+    {% if can_view_imports %}
+      <a href="{% url 'imports' report.slug %}"{% if section == "imports" %} aria-current="page"{% endif %}>Imports</a>
+    {% endif %}
+    <a href="{% url 'comparisons' report.slug %}"{% if section == "comparisons" %} aria-current="page"{% endif %}>Comparisons</a>
+    <a href="{% url 'releases' report.slug %}"{% if section == "releases" %} aria-current="page"{% endif %}>Releases</a>
+  </div>
+{% endif %}

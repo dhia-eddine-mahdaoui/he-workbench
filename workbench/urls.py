@@ -9,6 +9,7 @@ from workbench import health
 
 urlpatterns = [
     path("workspace/", workspace_views.workspace, name="workspace"),
+    path("workspace/reports/<slug:report_id>/", workspace_views.report_overview, name="workspace-report"),
     path("healthz/", health.live, name="live"),
     path("readyz/", health.ready, name="ready"),
     path("accounts/login/", auth_views.LoginView.as_view(
@@ -37,6 +38,8 @@ urlpatterns = [
     path("reports/<slug:report_id>/releases/<slug:release_id>/withdraw/", publication_views.withdraw_release, name="withdraw"),
     path("", RedirectView.as_view(pattern_name="demo-report")),
     path("reports/he-student-enrolments/", views.report_page, name="demo-report"),
+    path("reports/he-student-enrolments/verification/", views.report_page, {"dashboard_view": "verification"}, name="demo-verification"),
+    path("reports/he-student-enrolments/downloads/", views.report_page, {"dashboard_view": "downloads"}, name="demo-downloads"),
     path("reports/<slug:report_id>/workbook.xlsx", views.workbook_download, name="workbook"),
     path("reports/<slug:report_id>/query.m", views.query_download, name="query"),
     path("api/v1/imports/<int:job_id>", api.get_import, name="api-import"),

@@ -6,7 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 
-from .access import ANALYST, PUBLISHER, REVIEWER, workspace_report
+from .access import ANALYST, IMPORT_VIEWERS, PUBLISHER, workspace_report
 from .imports import (
     MAX_ATTEMPTS, MAX_BYTES, ValidationFailure, check_mapping, default_mapping, load_contract,
     preview_csv, queue_import, save_source, source_contents,
@@ -15,7 +15,6 @@ from .models import ImportJob
 from .mapping_suggestions import DEFINITIONS, ai_enabled, suggest_mapping
 
 EDITORS = (ANALYST, PUBLISHER)
-VIEWERS = (ANALYST, REVIEWER, PUBLISHER)
 FIELD_LABELS = {
     "academic_year": "Academic year", "study_level": "Level of study",
     "value": "Enrolment count", "observation_status": "Observation status",
@@ -67,7 +66,7 @@ class MappingForm(forms.Form):
 @never_cache
 @require_http_methods(["GET", "POST"])
 def imports(request, report_id):
-    report = workspace_report(request.user, report_id, VIEWERS)
+    report = workspace_report(request.user, report_id, IMPORT_VIEWERS)
     can_upload = request.user.is_superuser or report.organisation.memberships.filter(
         user=request.user, role__in=EDITORS,
     ).exists()
@@ -143,7 +142,7 @@ def map_source(request, report_id, source_id):
 @never_cache
 @require_http_methods(["GET", "HEAD"])
 def import_job(request, report_id, job_id):
-    report = workspace_report(request.user, report_id, VIEWERS)
+    report = workspace_report(request.user, report_id, IMPORT_VIEWERS)
     job = get_object_or_404(
         ImportJob.objects.select_related("source", "candidate", "mapping__accepted_by", "submitted_by"), pk=job_id, source__report=report,
     )

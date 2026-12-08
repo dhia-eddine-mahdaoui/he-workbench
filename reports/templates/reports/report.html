@@ -1,31 +1,22 @@
 {% extends "reports/base.html" %}
 {% load humanize l10n %}
 {% block title %}{{ report.title }} | HE Data Migration Workbench{% endblock %}
-{% block navigation %}
-  <a href="#current-release"><span class="nav-icon nav-table" aria-hidden="true"></span>Release details</a>
-  <a href="#excel-refresh"><span class="nav-icon nav-file" aria-hidden="true"></span>Excel refresh</a>
-{% endblock %}
 {% block workspace_toolbar %}{% endblock %}
-{% block sidebar_footer %}
-  {% if request.user.is_authenticated %}
-    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>
-  {% else %}
-    <a href="{% url 'login' %}?next=/workspace/">Sign in</a>
-  {% endif %}
-{% endblock %}
 {% block content %}
 <div class="report-dashboard">
   <header class="dashboard-heading">
-    <h1>Dashboard</h1>
+    <h1>{% if dashboard_view == "verification" %}Verification{% elif dashboard_view == "downloads" %}Downloads{% else %}Dashboard{% endif %}</h1>
     <nav class="dashboard-tabs" aria-label="Dashboard sections">
-      <a class="overview-tab" href="#overview">Enrolments</a>
-      <a class="verification-tab" href="#figures">Verification</a>
-      <a class="downloads-tab" href="#downloads">Downloads</a>
+      <a href="{% url 'demo-report' %}"{% if dashboard_view == "overview" %} aria-current="page"{% endif %}>Enrolments</a>
+      <a href="{% url 'demo-verification' %}"{% if dashboard_view == "verification" %} aria-current="page"{% endif %}>Verification</a>
+      <a href="{% url 'demo-downloads' %}"{% if dashboard_view == "downloads" %} aria-current="page"{% endif %}>Downloads</a>
     </nav>
   </header>
 
   <div class="dashboard-panels">
+    {% if dashboard_view != "downloads" %}
     <div class="card dashboard-panel dataset-panel" id="overview">
+      {% if dashboard_view == "overview" %}
       <section aria-labelledby="report-title">
         <h2 id="report-title">{{ report.title }}</h2>
         {% if headline_total and headline_total.value != None %}
@@ -59,28 +50,6 @@
         {% endif %}
       </section>
 
-      <section class="dashboard-section" id="figures" aria-labelledby="checks-title">
-        <header class="section-heading">
-          <h3 id="checks-title">Figures to verify</h3>
-          <p>Compare with the Report sheet after refreshing in Excel.</p>
-        </header>
-        <table class="figures-table">
-          <thead><tr><th scope="col">Level of study</th><th scope="col">Year</th><th scope="col">Enrolments</th></tr></thead>
-          <tbody>
-          {% for metric in metrics %}
-            <tr><th scope="row">{{ metric.level }}</th><td>{{ metric.year }}</td><td>{% if metric.status == "Reported" %}{{ metric.value|intcomma }}{% else %}{{ metric.status }}{% endif %}</td></tr>
-          {% endfor %}
-          </tbody>
-          {% if totals %}
-          <tfoot>
-            {% for metric in totals %}
-            <tr><th scope="row">Published total</th><td>{{ metric.year }}</td><td>{% if metric.status == "Reported" %}{{ metric.value|intcomma }}{% else %}{{ metric.status }}{% endif %}</td></tr>
-            {% endfor %}
-          </tfoot>
-          {% endif %}
-        </table>
-      </section>
-
       {% if trend %}
       <section class="dashboard-section" aria-labelledby="trend-title">
         <header class="section-heading trend-heading">
@@ -106,8 +75,50 @@
         </figure>
       </section>
       {% endif %}
-    </div>
+      {% else %}
+      <section id="figures" aria-labelledby="checks-title">
+        <header class="section-heading">
+          <h2 id="checks-title">Figures to verify</h2>
+          <p>Compare with the Report sheet after refreshing in Excel.</p>
+        </header>
+        <table class="figures-table">
+          <thead><tr><th scope="col">Level of study</th><th scope="col">Year</th><th scope="col">Enrolments</th></tr></thead>
+          <tbody>
+          {% for metric in metrics %}
+            <tr><th scope="row">{{ metric.level }}</th><td>{{ metric.year }}</td><td>{% if metric.status == "Reported" %}{{ metric.value|intcomma }}{% else %}{{ metric.status }}{% endif %}</td></tr>
+          {% endfor %}
+          </tbody>
+          {% if totals %}
+          <tfoot>
+            {% for metric in totals %}
+            <tr><th scope="row">Published total</th><td>{{ metric.year }}</td><td>{% if metric.status == "Reported" %}{{ metric.value|intcomma }}{% else %}{{ metric.status }}{% endif %}</td></tr>
+            {% endfor %}
+          </tfoot>
+          {% endif %}
+        </table>
+      </section>
 
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if dashboard_view == "downloads" %}
+    <div class="card dashboard-panel release-sidebar">
+      <section id="downloads" aria-labelledby="source-title">
+        <h2 id="source-title">Report files</h2>
+        <div class="actions release-actions">
+          <a class="button" href="{% url 'workbook' report.slug %}">Download Excel workbook</a>
+          <a class="button secondary" href="{% url 'current-csv' report.slug %}">Download CSV</a>
+        </div>
+        <ul class="file-list" role="list">
+          <li><a href="{% url 'public-package' report.slug release.release_id %}">Excel and Power BI package <span>ZIP</span></a></li>
+          <li><a href="{% url 'workbook' report.slug %}?release={{ release.release_id|urlencode }}">Pinned workbook <span>XLSX</span></a></li>
+          <li><a href="{% url 'pinned-csv' report.slug release.release_id %}">Pinned data export <span>CSV</span></a></li>
+          <li><a href="{% url 'query' report.slug %}">Power Query script <span>M</span></a></li>
+        </ul>
+      </section>
+
+    </div>
     <div class="card dashboard-panel release-sidebar">
       <section id="current-release" aria-labelledby="release-title">
         <header class="release-heading">
@@ -125,29 +136,32 @@
         </dl>
       </section>
 
-      <section class="dashboard-section" id="downloads" aria-labelledby="source-title">
-        <h3 id="source-title">Downloads</h3>
-        <div class="actions release-actions">
-          <a class="button" href="{% url 'workbook' report.slug %}">Download Excel workbook</a>
-          <a class="button secondary" href="{% url 'current-csv' report.slug %}">Download CSV</a>
-        </div>
-        <ul class="file-list" role="list">
-          <li><a href="{% url 'public-package' report.slug release.release_id %}">Excel and Power BI package <span>ZIP</span></a></li>
-          <li><a href="{% url 'workbook' report.slug %}?release={{ release.release_id|urlencode }}">Pinned workbook <span>XLSX</span></a></li>
-          <li><a href="{% url 'pinned-csv' report.slug release.release_id %}">Pinned data export <span>CSV</span></a></li>
-          <li><a href="{% url 'query' report.slug %}">Power Query script <span>M</span></a></li>
-        </ul>
-      </section>
-
-      <section class="dashboard-section" id="excel-refresh" aria-labelledby="refresh-title">
-        <h3 id="refresh-title">Refresh in Excel Desktop</h3>
+    </div>
+    {% elif dashboard_view == "verification" %}
+    <div class="card dashboard-panel release-sidebar">
+      <section id="excel-refresh" aria-labelledby="refresh-title">
+        <h2 id="refresh-title">Refresh in Excel Desktop</h2>
         <ol class="refresh-list">
           <li>Open the workbook and enable external data connections if prompted.</li>
           <li>Select <strong>Data → Refresh All</strong>. Choose Anonymous if Excel asks for credentials.</li>
           <li>Check <strong>Loaded release</strong> and the figures on the Report sheet.</li>
         </ol>
+        <p class="actions"><a class="button secondary" href="{% url 'demo-downloads' %}">Go to downloads</a></p>
       </section>
     </div>
+    {% else %}
+    <section class="card dashboard-panel">
+      <h2>Current release</h2>
+      <div class="release-summary">
+        <p><strong>{{ release.label }}</strong></p>
+        <p>{{ row_count }} rows · {{ release.release_id }}</p>
+      </div>
+      <div class="actions">
+        <a class="button" href="{% url 'workbook' report.slug %}">Download Excel workbook</a>
+        <a class="button secondary" href="{% url 'demo-downloads' %}">All downloads</a>
+      </div>
+    </section>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

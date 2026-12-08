@@ -5,6 +5,7 @@ from .models import Membership, Report
 ANALYST = Membership.Role.ANALYST
 REVIEWER = Membership.Role.REVIEWER
 PUBLISHER = Membership.Role.PUBLISHER
+IMPORT_VIEWERS = (ANALYST, REVIEWER, PUBLISHER)
 
 
 def workspace_report(user, report_id, roles=()):

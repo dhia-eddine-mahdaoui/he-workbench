@@ -37,7 +37,7 @@ def feed_route(report_id, release_id):
 
 
 @require_safe
-def report_page(request):
+def report_page(request, dashboard_view="overview"):
     release = public_release(DEMO_REPORT)
     rows = release_rows(release)
     metrics = report_metrics(release.report, rows)
@@ -71,6 +71,7 @@ def report_page(request):
     area = [f"{points[0]['x']:.3f}% 100%", *coordinates, f"{points[-1]['x']:.3f}% 100%"] if points else []
     return render(request, "reports/report.html", {
         "report": release.report,
+        "dashboard_view": dashboard_view,
         "release": release,
         "metrics": [metric for metric in metrics if not metric["is_total"]],
         "totals": [metric for metric in metrics if metric["is_total"]],
