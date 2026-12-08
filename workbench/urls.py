@@ -4,7 +4,7 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 from wagtail.admin import urls as wagtail_admin_urls
 
-from reports import comparison_views, identity, import_views, member_views, metadata_views, publication_views, views, workspace_views
+from reports import api, comparison_views, identity, import_views, member_views, metadata_views, publication_views, views, workspace_views
 from workbench import health
 
 urlpatterns = [
@@ -36,7 +36,14 @@ urlpatterns = [
     path("reports/he-student-enrolments/", views.report_page, name="demo-report"),
     path("reports/<slug:report_id>/workbook.xlsx", views.workbook_download, name="workbook"),
     path("reports/<slug:report_id>/query.m", views.query_download, name="query"),
+    path("api/v1/imports/<int:job_id>", api.get_import, name="api-import"),
+    path("api/v1/comparisons/<int:comparison_id>", api.get_comparison, name="api-comparison"),
+    path("api/v1/comparisons/<int:comparison_id>/decisions", api.create_decision, name="api-decision"),
     path("api/v1/reports/<slug:report_id>/", include([
+        path("imports", api.create_import, name="api-create-import"),
+        path("comparisons", api.create_comparison, name="api-create-comparison"),
+        path("publish", api.publish_release, name="api-publish"),
+        path("rollback", api.rollback_release, name="api-rollback"),
         path("member/current.csv", member_views.member_csv, name="member-current-csv"),
         path("member/releases/<slug:release_id>/data.csv", member_views.member_csv, name="member-pinned-csv"),
         path("member/releases/<slug:release_id>/manifest.json", member_views.member_manifest, name="member-manifest"),

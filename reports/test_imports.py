@@ -72,3 +72,16 @@ def test_import_routes_are_tenant_scoped(client, analyst, django_user_model):
     client.force_login(django_user_model.objects.create_user(username="outsider"))
     assert client.get(preview.url).status_code == 404
     assert upload(client, analyst, VALID).status_code == 404
+
+
+def test_session_api_upload_and_private_status(client, analyst):
+    result = client.post(reverse("api-create-import", args=[analyst.slug]), {
+        "source_file": SimpleUploadedFile("api-source.csv", VALID, content_type="text/csv"),
+        "label": "API upload",
+    })
+    assert result.status_code == 202, result.content
+    assert result.json()["state"] == "queued"
+    call_command("work_imports", once=True)
+    assert client.get(result["Location"]).json()["state"] == "succeeded"
+    client.logout()
+    assert client.get(result["Location"]).status_code in (401, 403)

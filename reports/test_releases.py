@@ -165,3 +165,23 @@ def test_concurrent_publishers_cannot_overwrite_each_other(django_user_model, se
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert sorted(pool.map(attempt, contenders)) == [False, True]
     assert report.publication_events.count() == 1
+
+
+def test_session_api_comparison_decision_and_publish(client, workspace):
+    report, _ = workspace
+    candidate = report.releases.get(label__endswith="compatible")
+    response = client.post(reverse("api-create-comparison", args=[report.slug]), {
+        "kind": "release", "release_id": candidate.release_id,
+    }, content_type="application/json")
+    assert response.status_code == 201, response.content
+    run = client.get(response["Location"]).json()
+    changed = next(finding for finding in run["findings"] if finding["outcome"] == "review")
+    decision = client.post(reverse("api-decision", args=[run["id"]]), {
+        "finding_id": changed["id"], "reason": "Confirmed the test input.",
+    }, content_type="application/json")
+    assert decision.status_code == 201, decision.content
+    published = client.post(reverse("api-publish", args=[report.slug]), {
+        "comparison_id": run["id"], "notes": "Checked the API fixture.",
+    }, content_type="application/json")
+    assert published.status_code == 201, published.content
+    assert published.json()["release_id"] == candidate.release_id
