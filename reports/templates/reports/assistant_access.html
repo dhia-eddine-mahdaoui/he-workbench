@@ -1,0 +1,35 @@
+{% extends "reports/base.html" %}
+{% block title %}Assistant access | HE Data Migration Workbench{% endblock %}
+{% block breadcrumb %}Assistant access{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <p class="eyebrow">{{ report.title }}</p><h1>Assistant access</h1>
+  <p class="lede">Connect Claude Code, Codex, or another local MCP client to this report.</p>
+</div>
+<div class="stack">
+  {% if secret %}
+  <section class="card" aria-labelledby="new-token">
+    <div class="card-heading"><div><h2 id="new-token">New assistant token</h2><p>Copy it into your client’s private token file. The token is only shown once.</p></div></div>
+    <div class="card-body"><label for="assistant-token">Token</label><textarea class="token-value" id="assistant-token" rows="2" readonly spellcheck="false" autocomplete="off">{{ secret }}</textarea></div>
+  </section>
+  {% endif %}
+  <section class="card" aria-labelledby="create-token">
+    <div class="card-heading"><div><h2 id="create-token">Create a token</h2><p>Tokens expire after 30 days. A connected assistant can read comparison figures for this report.</p></div></div>
+    <form class="card-body form-fields" method="post">{% csrf_token %}{{ form.as_p }}<div><button class="button">Create assistant token</button></div></form>
+  </section>
+  <section class="card" aria-labelledby="your-tokens">
+    <div class="card-heading"><h2 id="your-tokens">Your tokens for this report</h2></div>
+    {% if tokens %}<div class="table-scroll" tabindex="0" role="region" aria-labelledby="your-tokens"><table>
+      <thead><tr><th scope="col">Client</th><th scope="col">Access</th><th scope="col">Expires</th><th scope="col">Action</th></tr></thead>
+      <tbody>{% for token in tokens %}<tr>
+        <th scope="row">{{ token.label }} <small class="muted">{{ token.prefix }}…</small></th>
+        <td>{% if token.can_prepare %}Read and prepare comparisons{% else %}Read only{% endif %}</td>
+        <td>{{ token.expires_at|date:"j M Y" }}</td>
+        <td>{% if token.revoked_at %}Revoked{% elif token.expires_at <= now %}Expired{% else %}
+          <form method="post" action="{% url 'revoke-assistant-token' report.slug token.pk %}">{% csrf_token %}<button class="button secondary">Revoke<span class="sr-only"> {{ token.label }}</span></button></form>
+        {% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>{% else %}<p class="card-body muted">You have no tokens for this report.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

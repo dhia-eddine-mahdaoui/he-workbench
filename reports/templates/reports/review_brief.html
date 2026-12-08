@@ -1,0 +1,18 @@
+{% extends "reports/base.html" %}
+{% block title %}AI review brief | HE Data Migration Workbench{% endblock %}
+{% block breadcrumb %}AI review brief{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <a class="text-link" href="{% url 'comparison' report.slug comparison.pk %}">Back to comparison</a>
+  <h1>AI review brief</h1>
+  <p class="lede">{{ comparison.subject.label }}</p>
+</header>
+{% if brief %}
+<section class="card">
+  <div class="card-heading"><div><h2>Draft for your review</h2><p>Based on counts and workflow status. Check against the comparison before acting.</p></div></div>
+  <div class="card-body stack"><p>{{ brief.summary }}</p><div><h3>Next check</h3><p>{{ brief.next_check }}</p></div></div>
+</section>
+{% else %}
+<p role="status">The AI brief is unavailable. The comparison still has the evidence and review status.</p>
+{% endif %}
+{% endblock %}

@@ -10,9 +10,19 @@
     {% if comparison.kind == "migration" %}Same release · {{ comparison.subject.release_id }}
     {% else %}{{ comparison.baseline.label }} → {{ comparison.subject.label }}{% endif %}
   </p>
-  <p class="comparison-state" data-outcome="{{ comparison.outcome }}">
-    {% if comparison.kind == "release" and not blocking and not unreviewed %}Ready for publication{% else %}{{ comparison.get_outcome_display }}{% endif %}
-  </p>
+  <p class="comparison-state" data-outcome="{{ review.state }}">{{ review.label }}</p>
+  <ul class="review-counts">
+    <li>{{ review.blocked }} blocked</li><li>{{ review.pending }} awaiting review</li>
+    <li>{{ review.reviewed }} reviewed</li><li>{{ review.passed }} passed</li>
+  </ul>
+  <div class="actions compact-actions">
+    {% if review.state == "stale" and can_prepare %}
+    <form method="post" action="{% url 'compare-candidate' report.slug comparison.subject.release_id %}">{% csrf_token %}<button class="button secondary">Compare with current release</button></form>
+    {% endif %}
+    {% if ai_available %}
+    <form method="post" action="{% url 'comparison-brief' report.slug comparison.pk %}">{% csrf_token %}<button class="button secondary">Generate AI review brief</button></form>
+    {% endif %}
+  </div>
 </div>
 <section class="card" aria-labelledby="findings-title">
   <div class="card-heading"><div><h2 id="findings-title">Findings</h2><p>Open a source row to inspect the value, status, and reason.</p></div></div>
@@ -39,7 +49,7 @@
               {% if finding.source.baseline_file %}<p>Baseline CSV: {{ finding.source.baseline_file.filename }} · SHA-256 <span class="release-id">{{ finding.source.baseline_file.sha256 }}</span></p>{% endif %}
               {% if finding.source.subject %}<p>Subject source {% if finding.source.subject.release_id %}{{ finding.source.subject.release_id }} ({{ finding.source.subject.status }}){% else %}{{ finding.source.subject }}{% endif %}</p>{% endif %}
               {% if finding.decision %}<p>Review reason: {{ finding.decision.reason }}</p>{% endif %}
-              {% if can_review and comparison.kind == "release" and finding.outcome == "review" and not finding.decision and not comparison.subject.approved %}
+              {% if can_review and review_open and finding.outcome == "review" and not finding.decision %}
               <form class="form-fields compact-actions" method="post" action="{% url 'accept-finding' report.slug comparison.pk finding.pk %}">
                 {% csrf_token %}
                 <label for="reason-{{ finding.pk }}">Review reason</label>
@@ -87,10 +97,10 @@
   {% endfor %}
 </section>
 {% endif %}
-{% if can_publish and comparison.kind == "release" and not blocking and not unreviewed and not comparison.subject.approved %}
+{% if can_publish and review.state == "ready" %}
 <section class="card compact-actions" aria-labelledby="publish-title">
   <div class="card-heading"><div><h2 id="publish-title">Publish this release</h2>
-   <p>{% if comparison.subject.public_demo %}Publication updates the public workbook feed.{% else %}Publication updates the workspace release. The public workbook keeps its approved demo snapshot.{% endif %}</p></div></div>
+   <p>{% if report.public_demo and comparison.subject.public_demo %}Publication updates the workspace and public workbook feed.{% else %}Publication updates the workspace release.{% endif %}</p></div></div>
   <form class="card-body form-fields" method="post" action="{% url 'publish' report.slug comparison.pk %}">
     {% csrf_token %}
     <label for="publication-notes">Release notes</label>

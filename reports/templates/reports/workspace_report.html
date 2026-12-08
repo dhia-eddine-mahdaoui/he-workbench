@@ -19,5 +19,8 @@
   <section class="card">
     <div class="card-heading"><div><h2>Releases</h2><p>Download approved snapshots or check publication history.</p></div><a class="button secondary" href="{% url 'releases' report.slug %}">View releases</a></div>
   </section>
+  <section class="card">
+    <div class="card-heading"><div><h2>Assistant access</h2><p>Connect a local MCP client to this report.</p></div><a class="button secondary" href="{% url 'assistant-access' report.slug %}">Manage access</a></div>
+  </section>
 </div>
 {% endblock %}

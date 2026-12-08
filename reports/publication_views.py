@@ -5,10 +5,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST, require_safe
 
-from .access import ANALYST, PUBLISHER, workspace_report
+from .access import ANALYST, PUBLISHER, REVIEWER, workspace_report
 from .comparison_views import has_role
 from .imports import ValidationFailure
-from .models import ComparisonRun
+from .models import ComparisonRun, ImportJob
+from .review_summary import review_summary
 from .publication import PublicationConflict, publish, rollback, withdraw
 from .shared_releases import queue_shared_snapshot, visible_shared_releases
 
@@ -33,6 +34,23 @@ def releases(request, report_id):
     shared = visible_shared_releases(report).exclude(
         downstream_releases__in=report.releases.filter(approved=True, withdrawn=False),
     )
+    candidates = list(report.releases.filter(
+        approved=False, withdrawn=False, import_job__state=ImportJob.State.SUCCEEDED,
+    ).order_by("-pk")[:30])
+    current_runs = report.comparisons.filter(
+        kind=ComparisonRun.Kind.RELEASE, baseline_id=report.current_release_id,
+        baseline_version=report.publication_version, subject__in=candidates,
+    ).select_related("subject__upstream_release").order_by("-pk")
+    latest = {}
+    for run in current_runs:
+        latest.setdefault(run.subject_id, run)
+    queue = []
+    for candidate in candidates:
+        run = latest.get(candidate.pk)
+        queue.append({
+            "candidate": candidate, "run": run,
+            "review": review_summary(run, report) if run else None,
+        })
     return render(request, "reports/releases.html", {
         "report": report, "section": "releases",
         "can_publish": has_role(request.user, report, (PUBLISHER,)),
@@ -40,10 +58,9 @@ def releases(request, report_id):
         "shared_releases": shared.order_by("-pk")[:20] if can_queue else [],
         "can_queue": can_queue,
         "events": report.publication_events.select_related("release", "prior", "actor").order_by("-version")[:30],
-        "queue": report.comparisons.filter(
-            kind=ComparisonRun.Kind.RELEASE, baseline_id=report.current_release_id,
-            baseline_version=report.publication_version, subject__approved=False, subject__withdrawn=False,
-        ).select_related("subject").order_by("-pk")[:30],
+        "queue": queue,
+        "can_compare": has_role(request.user, report, (ANALYST, REVIEWER, PUBLISHER)),
+        "workspace_is_public": bool(report.current_release_id and report.public_current_release_id == report.current_release_id),
     })
 
 

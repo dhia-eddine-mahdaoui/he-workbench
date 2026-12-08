@@ -288,3 +288,15 @@ class TableauInventory(models.Model):
                 name="tableau_review_requires_reviewer_and_date",
             ),
         ]
+
+
+class AssistantToken(models.Model):
+    report = models.ForeignKey(Report, on_delete=models.CASCADE, related_name="assistant_tokens")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="workbench_assistant_tokens")
+    label = models.CharField(max_length=80)
+    prefix = models.CharField(max_length=14)
+    digest = models.CharField(max_length=64, unique=True)
+    can_prepare = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)

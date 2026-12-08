@@ -4,6 +4,33 @@
 {% block content %}
 <div class="page-heading"><p class="eyebrow">{{ report.title }}</p><h1>Releases</h1><p class="lede">Review candidates, retrieve approved snapshots, and trace publication decisions.</p></div>
 <div class="stack">
+  <section class="card" aria-labelledby="current-release-title">
+    <div class="card-heading"><h2 id="current-release-title">Current release</h2></div>
+    <dl class="card-body current-release-grid">
+      <div><dt>Workspace</dt><dd>{{ report.current_release.label|default:"No approved release" }}</dd></div>
+      {% if report.public_demo %}<div><dt>Public dashboard</dt><dd>{{ report.public_current_release.label|default:"No public release" }}</dd></div>{% endif %}
+    </dl>
+  </section>
+  <section class="card" aria-labelledby="queue-title">
+    <div class="card-heading"><div><h2 id="queue-title">Review queue</h2><p>Validated candidates and their next step.</p></div></div>
+    {% if queue %}
+    <ul class="release-queue">
+      {% for item in queue %}
+      <li>
+        <div><h3>{{ item.candidate.label }}</h3><p class="muted">
+          {% if item.review %}{{ item.review.label }}{% if item.review.blocked %} · {{ item.review.blocked }} blocked{% endif %}{% if item.review.pending %} · {{ item.review.pending }} awaiting review{% endif %}
+          {% else %}Needs comparison{% endif %}
+        </p></div>
+        {% if item.run %}
+          <a class="button secondary" href="{% url 'comparison' report.slug item.run.pk %}">{% if item.review.state == "blocked" or item.review.state == "source_unavailable" %}View blockers{% elif item.review.state == "ready" and can_publish %}Open publish review{% else %}Open comparison{% endif %}<span class="sr-only"> for {{ item.candidate.label }}</span></a>
+        {% elif can_compare and report.current_release_id %}
+          <form method="post" action="{% url 'compare-candidate' report.slug item.candidate.release_id %}">{% csrf_token %}<button class="button secondary">Compare candidate<span class="sr-only"> {{ item.candidate.label }}</span></button></form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="card-body muted">No validated candidates are awaiting review.</p>{% endif %}
+  </section>
   {% if report.data_source_report_id and can_queue %}
   <section class="card" aria-labelledby="source-versions-title">
     <div class="card-heading"><div><h2 id="source-versions-title">Shared source releases</h2><p>Queue a source snapshot for this report’s own validation and review.</p></div></div>
@@ -21,7 +48,7 @@
   </section>
   {% endif %}
   <section class="card" aria-labelledby="approved-title">
-    <div class="card-heading"><div><h2 id="approved-title">Approved releases</h2><p>Current workspace release {{ report.current_release.label|default:"None" }}{% if report.public_current_release and report.public_current_release_id != report.current_release_id %} · Public demo {{ report.public_current_release.label }}{% endif %}</p></div></div>
+    <div class="card-heading"><div><h2 id="approved-title">Approved releases</h2></div></div>
     {% if approved %}
     <div class="table-scroll" tabindex="0" role="region" aria-labelledby="approved-title">
       <table><thead><tr><th scope="col">Release</th><th scope="col">Visibility</th><th scope="col">Downloads</th>{% if can_publish %}<th scope="col">Release actions</th>{% endif %}</tr></thead><tbody>
@@ -32,7 +59,7 @@
           <td>{% if not release.withdrawn %}<a href="{% url 'member-pinned-csv' report.slug release.release_id %}">CSV</a> · <a href="{% url 'member-package' report.slug release.release_id %}">Migration package</a>{% else %}Unavailable{% endif %}</td>
           {% if can_publish %}<td>
           {% if report.current_release_id != release.pk and not release.withdrawn %}
-            <details><summary>Roll back to this release</summary>
+            {% if release.public_demo or not workspace_is_public %}<details><summary>Roll back to this release</summary>
               <form class="form-fields compact-actions" method="post" action="{% url 'rollback' report.slug release.release_id %}">
                 {% csrf_token %}
                 <label for="rollback-{{ release.pk }}">Rollback reason</label>
@@ -40,7 +67,7 @@
                 <input type="hidden" name="version" value="{{ report.publication_version }}">
                 <div><button class="button secondary">Roll back</button></div>
               </form>
-            </details>
+            </details>{% endif %}
             {% if report.public_current_release_id != release.pk %}
             <details><summary>Withdraw this release</summary>
               <form class="form-fields compact-actions" method="post" action="{% url 'withdraw' report.slug release.release_id %}">
@@ -59,12 +86,6 @@
       </tbody></table>
     </div>
     {% else %}<p class="card-body muted">No approved releases yet.</p>{% endif %}
-  </section>
-  <section class="card" aria-labelledby="queue-title">
-    <div class="card-heading"><div><h2 id="queue-title">Review queue</h2><p>Candidate comparisons against the current release.</p></div></div>
-    {% if queue %}
-    <ul class="file-list">{% for item in queue %}<li><a href="{% url 'comparison' report.slug item.pk %}">{{ item.subject.label }} <span>{{ item.get_outcome_display }}</span></a></li>{% endfor %}</ul>
-    {% else %}<p class="card-body muted">No candidates are awaiting review.</p>{% endif %}
   </section>
   <section class="card" aria-labelledby="history-title">
     <div class="card-heading"><h2 id="history-title">Publication history</h2></div>

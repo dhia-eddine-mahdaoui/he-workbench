@@ -13,6 +13,8 @@ from .access import ANALYST, PUBLISHER, REVIEWER, workspace_report
 from .baselines import MAX_BASELINE_BYTES, baseline_csv, baseline_template
 from .comparisons import compare_releases, dependent_report_impacts, reconcile
 from .imports import ValidationFailure
+from .review_brief import ai_available
+from .review_summary import review_summary
 from .models import ComparisonRun, Finding, ReportInventory, ReviewDecision
 
 EDITORS = (ANALYST, REVIEWER, PUBLISHER)
@@ -152,6 +154,7 @@ def comparison_detail(request, report_id, comparison_id):
     comparison = get_object_or_404(
         report.comparisons.select_related("baseline", "subject", "created_by"), pk=comparison_id,
     )
+    summary = review_summary(comparison, report)
     findings = comparison.findings.select_related("decision").order_by("pk")
     kind = request.GET.get("kind", "")
     outcome = request.GET.get("outcome", "")
@@ -168,8 +171,10 @@ def comparison_detail(request, report_id, comparison_id):
         "can_publish": has_role(request.user, report, (PUBLISHER,)),
         "dependent_impacts": dependent_report_impacts(report, comparison.subject)
         if comparison.kind == ComparisonRun.Kind.RELEASE else [],
-        "blocking": comparison.findings.filter(outcome=ComparisonRun.Outcome.BLOCKED).exists(),
-        "unreviewed": comparison.findings.filter(outcome=ComparisonRun.Outcome.REVIEW, decision__isnull=True).exists(),
+        "review": summary,
+        "review_open": summary["state"] in {"review", "blocked"},
+        "can_prepare": has_role(request.user, report, EDITORS),
+        "ai_available": ai_available() and has_role(request.user, report, EDITORS),
     })
 
 

@@ -4,10 +4,16 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 from wagtail.admin import urls as wagtail_admin_urls
 
-from reports import api, comparison_views, identity, import_views, member_views, metadata_views, publication_views, views, workspace_views
+from reports import api, assistant_access, assistant_api, brief_views, comparison_views, identity, import_views, member_views, metadata_views, publication_views, views, workspace_views
 from workbench import health
 
 urlpatterns = [
+    path("workspace/reports/<slug:report_id>/assistant/", assistant_access.assistant_access, name="assistant-access"),
+    path("workspace/reports/<slug:report_id>/assistant/<int:token_id>/revoke/", assistant_access.revoke_assistant_token, name="revoke-assistant-token"),
+    path("api/v1/assistant/report/", assistant_api.workspace_context, name="assistant-report"),
+    path("api/v1/assistant/imports/", assistant_api.recent_imports, name="assistant-imports"),
+    path("api/v1/assistant/comparisons/<int:comparison_id>/", assistant_api.comparison_evidence, name="assistant-evidence"),
+    path("api/v1/assistant/comparisons/prepare/", assistant_api.prepare_comparison, name="assistant-prepare"),
     path("workspace/", workspace_views.workspace, name="workspace"),
     path("workspace/reports/<slug:report_id>/", workspace_views.report_overview, name="workspace-report"),
     path("healthz/", health.live, name="live"),
@@ -33,6 +39,7 @@ urlpatterns = [
     path("cms/", include(wagtail_admin_urls)),
     path("reports/<slug:report_id>/releases/", publication_views.releases, name="releases"),
     path("reports/<slug:report_id>/releases/queue-source/", publication_views.queue_shared_release, name="queue-shared-release"),
+    path("reports/<slug:report_id>/comparisons/<int:comparison_id>/brief/", brief_views.comparison_brief, name="comparison-brief"),
     path("reports/<slug:report_id>/comparisons/<int:comparison_id>/publish/", publication_views.publish_release, name="publish"),
     path("reports/<slug:report_id>/releases/<slug:release_id>/rollback/", publication_views.rollback_release, name="rollback"),
     path("reports/<slug:report_id>/releases/<slug:release_id>/withdraw/", publication_views.withdraw_release, name="withdraw"),

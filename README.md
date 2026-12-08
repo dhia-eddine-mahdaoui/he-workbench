@@ -114,3 +114,18 @@ Use **Inspect Tableau metadata** in the report inventory to extract and save wor
 Optional AI mapping requires `WORKBENCH_MAPPING_AI_MODEL` and `WORKBENCH_MAPPING_AI_API_KEY` on the server. Clicking **Suggest mapping** sends the source headers and the requested approved definition to the model. It does not send rows or apply the result. Run `uv run manage.py evaluate_mapping` for the alias baseline, and add `--live` to compare model suggestions on the fixed synthetic cases.
 
 The authenticated API uses Django sessions and CSRF. Submit multipart `source_file`, `label`, and optional JSON `mapping` to `POST /api/v1/reports/{report}/imports`, then follow its status URL. Use `POST /api/v1/reports/{report}/comparisons` with `kind` and `release_id`. For a migration reconciliation, send `verified_release: true` and an `expected` array of `metric_id`, `value`, and optional `rebuilt_level` and `tolerance`. Release comparisons return findings for review. Submit `finding_id` and `reason` to `POST /api/v1/comparisons/{id}/decisions`, then `comparison_id` and `notes` to the report's `/publish` endpoint. Rollback takes `release_id`, `version`, and `reason`.
+
+## Connect Claude Code or Codex
+
+Sign in and open **Workspace reports → your report → Assistant access**. Create a token for each client. Tokens expire in 30 days, work for one report, and inherit your current workspace permissions. Choose read-only access for review, or allow draft preparation if you are an analyst, reviewer, or publisher. Revoke a token on the same page.
+
+Save the token in a private file outside the checkout, for example `~/.config/he-workbench/mcp.token`, and give the file owner-only permissions (`chmod 600`). Use the absolute checkout and token paths below. Set the URL to the port where you started Django.
+
+```sh
+codex mcp add he-workbench -- uv --directory /absolute/path/to/he-workbench run --locked python -m workbench.mcp_server --url http://127.0.0.1:8000 --token-file /absolute/path/to/mcp.token
+claude mcp add --transport stdio --scope local he-workbench -- uv --directory /absolute/path/to/he-workbench run --locked python -m workbench.mcp_server --url http://127.0.0.1:8000 --token-file /absolute/path/to/mcp.token
+```
+
+Any MCP client with stdio support can use the same command and arguments. The bridge runs on the operator's machine and connects to Django over loopback or HTTPS. Try asking the assistant to list recent imports, find a comparison, and explain its blockers by finding ID. The `review_release` MCP prompt provides a starting point. Review work may include private comparison figures in your chosen client's context. Release approval, rollback, and withdrawal require a signed-in publisher in the Workbench.
+
+For an optional **Generate AI review brief** action inside a comparison, set `WORKBENCH_REVIEW_AI_MODEL` to an OpenAI model with Structured Outputs support and `WORKBENCH_REVIEW_AI_API_KEY` on Django, then restart it. The workbench uses existing mapping AI credentials if no review-specific configuration is supplied. This action sends workflow status and aggregate finding counts to OpenAI. Using the MCP tools with your own assistant requires no separate OpenAI key on the Workbench server.
